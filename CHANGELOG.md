@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-07-28
+
+- Install all official Netlify platform skills under `.agents/skills/` (from `netlify/context-and-tools`)
+- Add `.cursor/skills/all-netlify/` index skill to route Netlify tasks
+- Track install provenance in `skills-lock.json`
+
 ## 1.1.0 — 2026-07-28
 
 - Add project Agent Skill at `.cursor/skills/ce-empire-control-center/`

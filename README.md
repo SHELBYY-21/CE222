@@ -29,6 +29,8 @@ Cursor discovers local plugins automatically — no extra install step.
 | Rules | `rules/` | Design tokens, governance UX, accessibility |
 | Skills | `skills/` | Implement overview, apply tokens, change requests |
 | Project skill | `.cursor/skills/ce-empire-control-center/` | Agent entrypoint for Control Center UI work |
+| Project skill | `.cursor/skills/all-netlify/` | Index/router for the Netlify platform skill pack |
+| Netlify skills | `.agents/skills/netlify-*` | Official Netlify platform skills (deploy, config, functions, …) |
 | Agents | `agents/` | Dashboard implementation specialist |
 | Commands | `commands/` | Scaffold overview, review governance UX |
 | References | `references/` | Design tokens CSS + high-fidelity HTML mockup |
@@ -67,6 +69,14 @@ Desktop canvas: **1440 × 1024**. Sidebar **256px**, top bar **72px**.
 2. Open `references/operations-overview-mockup.html` as the visual source of truth
 3. Use skill `implement-operations-overview` for the Overview page
 4. Use skill `governance-change-requests` for PR / write-access flows
+
+## Netlify skills
+
+All official Netlify agent skills from [`netlify/context-and-tools`](https://github.com/netlify/context-and-tools) live in `.agents/skills/`. Use `.cursor/skills/all-netlify` to pick the right one.
+
+```bash
+npx skills add netlify/context-and-tools --skill '*' --yes
+```
 
 ## License
 
