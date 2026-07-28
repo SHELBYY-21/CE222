@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 — 2026-07-28
+
+- Add project Agent Skill at `.cursor/skills/ce-empire-control-center/`
+
 ## 1.0.0 — 2026-07-28
 
 - Initial plugin scaffold for CE Empire Control Center
