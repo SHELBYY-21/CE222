@@ -61,3 +61,4 @@ AA contrast · cyan `focus-visible` · status = color + icon + text · 44px mobi
 - `skills/implement-operations-overview`
 - `skills/governance-change-requests`
 - Commands: `scaffold-overview`, `review-governance-ux`
+- Netlify (Deployments / hosting): invoke skill `netlify` or see `.cursor/skills/netlify/SKILL.md`

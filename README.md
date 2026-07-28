@@ -1,6 +1,6 @@
 # CE Empire Control Center
 
-Cursor plugin for building **CE Empire Control Center** — a premium enterprise operations and governance dashboard for MCP server access, financial database analytics (read-only), GitHub repositories, Vercel deployments, and approval-based AI code-change proposals.
+Cursor plugin for building **CE Empire Control Center** — a premium enterprise operations and governance dashboard for MCP server access, financial database analytics (read-only), GitHub repositories, Netlify deployments, and approval-based AI code-change proposals. Also ships the full Netlify platform skill suite.
 
 This is **not** a trading terminal or crypto exchange. Prioritize safety, trust, readability, and approval workflows.
 
@@ -26,9 +26,9 @@ Cursor discovers local plugins automatically — no extra install step.
 
 | Type | Path | Purpose |
 | --- | --- | --- |
-| Rules | `rules/` | Design tokens, governance UX, accessibility |
-| Skills | `skills/` | Implement overview, apply tokens, change requests |
-| Project skill | `.cursor/skills/ce-empire-control-center/` | Agent entrypoint for Control Center UI work |
+| Rules | `rules/` | Design tokens, governance UX, accessibility, Netlify skill router |
+| Skills | `skills/` | Control Center skills + full Netlify platform suite |
+| Project skills | `.cursor/skills/` | `ce-empire-control-center`, `netlify` entrypoints |
 | Agents | `agents/` | Dashboard implementation specialist |
 | Commands | `commands/` | Scaffold overview, review governance UX |
 | References | `references/` | Design tokens CSS + high-fidelity HTML mockup |
@@ -67,6 +67,26 @@ Desktop canvas: **1440 × 1024**. Sidebar **256px**, top bar **72px**.
 2. Open `references/operations-overview-mockup.html` as the visual source of truth
 3. Use skill `implement-operations-overview` for the Overview page
 4. Use skill `governance-change-requests` for PR / write-access flows
+
+## Netlify skills
+
+Explicit entrypoint: `.cursor/skills/netlify/SKILL.md` (or invoke skill `netlify`). Always-on router: `rules/netlify-skills-router.mdc`.
+
+| Skill | Use when |
+| --- | --- |
+| `netlify-functions` | APIs, background, scheduled functions |
+| `netlify-edge-functions` | Middleware, geo, low-latency edge |
+| `netlify-blobs` | File/asset storage (not app data) |
+| `netlify-database` | Postgres / dynamic structured data |
+| `netlify-image-cdn` | Image transforms and responsive images |
+| `netlify-forms` | HTML form collection |
+| `netlify-config` | `netlify.toml`, redirects, headers |
+| `netlify-cli-and-deploy` | CLI, env vars, local `netlify dev` |
+| `netlify-frameworks` | Vite, Astro, TanStack, Next.js on Netlify |
+| `netlify-caching` | CDN cache, SWR, purge |
+| `netlify-ai-gateway` | OpenAI / Anthropic / Gemini via gateway |
+| `netlify-identity` | Auth, OAuth, roles (`@netlify/identity`) |
+| `netlify-deploy` | Link site, preview and production deploys |
 
 ## License
 
