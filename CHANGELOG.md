@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.0.0 — 2026-07-28
+
+- Initial plugin scaffold for CE Empire Control Center
+- Design-system, governance, and accessibility rules
+- Skills for tokens, Operations Overview, and change-request workflows
+- Agent and commands for dashboard implementation
+- High-fidelity Operations Overview mockup reference (1440×1024)

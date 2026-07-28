@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CE Empire Control Center — Operations Overview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./design-tokens.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--ce-font-ui);
+      background: var(--ce-bg);
+      color: var(--ce-text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    :focus-visible {
+      outline: 2px solid var(--ce-cyan);
+      outline-offset: 2px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: var(--ce-sidebar-width) 1fr;
+      min-height: 100vh;
+      max-width: 1440px;
+      margin: 0 auto;
+      min-height: 1024px;
+      background:
+        radial-gradient(ellipse 60% 40% at 70% 0%, rgba(56, 242, 140, 0.05), transparent 55%),
+        var(--ce-bg);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      max-height: 1024px;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 16px;
+      border-right: 1px solid var(--ce-border);
+      background: rgba(7, 10, 18, 0.92);
+      backdrop-filter: blur(12px);
+    }
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 4px 8px 18px;
+    }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, rgba(56, 242, 140, 0.2), rgba(66, 215, 255, 0.08));
+      border: 1px solid rgba(56, 242, 140, 0.35);
+      color: var(--ce-emerald);
+      font-family: var(--ce-font-display);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .brand-text strong {
+      display: block;
+      font-family: var(--ce-font-display);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+    }
+    .brand-text span {
+      display: block;
+      font-size: 11px;
+      color: var(--ce-text-muted);
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+    .workspace {
+      margin: 0 4px 18px;
+      padding: 10px 12px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid var(--ce-border);
+      background: var(--ce-surface);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--ce-text-muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .workspace:hover { border-color: var(--ce-border-strong); color: var(--ce-text); }
+    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ce-text-muted);
+      padding: 8px 12px 6px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--ce-text-muted);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      border-left: 3px solid transparent;
+      transition: background var(--ce-duration) var(--ce-ease), color var(--ce-duration) var(--ce-ease);
+    }
+    .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+    .nav-item:hover { color: var(--ce-text); background: rgba(245, 247, 250, 0.03); }
+    .nav-item.active {
+      background: var(--ce-emerald-muted);
+      color: #fff;
+      border-left-color: var(--ce-emerald);
+    }
+    .nav-bottom { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--ce-border); }
+    .user-card {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid var(--ce-border);
+      background: var(--ce-surface);
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #1a2338, #0d121f);
+      border: 1px solid var(--ce-border-strong);
+      display: grid;
+      place-items: center;
+      position: relative;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ce-cyan);
+    }
+    .avatar .online {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ce-emerald);
+      border: 2px solid var(--ce-surface);
+    }
+    .user-card strong { display: block; font-size: 13px; }
+    .user-card span { font-size: 12px; color: var(--ce-text-muted); }
+
+    /* Main */
+    .main { display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: var(--ce-topbar-height);
+      display: grid;
+      grid-template-columns: 1fr minmax(280px, 420px) 1fr;
+      align-items: center;
+      gap: 16px;
+      padding: 0 28px;
+      border-bottom: 1px solid var(--ce-border);
+      background: rgba(7, 10, 18, 0.8);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .breadcrumb { font-size: 13px; color: var(--ce-text-muted); }
+    .breadcrumb b { color: var(--ce-text); font-weight: 600; }
+    .search {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid var(--ce-border);
+      background: var(--ce-surface);
+    }
+    .search input {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      outline: none;
+      color: var(--ce-text);
+      font-size: 13px;
+    }
+    .search input::placeholder { color: var(--ce-text-muted); }
+    .top-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+    .env-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid var(--ce-border);
+      background: var(--ce-surface);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ce-emerald);
+      box-shadow: 0 0 0 3px rgba(56, 242, 140, 0.15);
+    }
+    .dot.amber { background: var(--ce-amber); box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.15); }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid var(--ce-border);
+      background: rgba(16, 21, 34, 0.85);
+      color: var(--ce-text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      transition: border-color var(--ce-duration) var(--ce-ease), color var(--ce-duration) var(--ce-ease);
+    }
+    .icon-btn:hover { border-color: var(--ce-border-strong); color: var(--ce-text); }
+    .icon-btn:active { transform: translateY(1px); }
+    .badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--ce-emerald);
+      color: var(--ce-ink);
+      font-size: 10px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: var(--ce-radius-control);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: background var(--ce-duration) var(--ce-ease), border-color var(--ce-duration) var(--ce-ease), color var(--ce-duration) var(--ce-ease), transform var(--ce-duration) var(--ce-ease);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--ce-emerald); color: var(--ce-ink); }
+    .btn-primary:hover { background: var(--ce-emerald-hover); }
+    .btn-primary.is-loading { pointer-events: none; opacity: 0.85; }
+    .btn-secondary {
+      background: rgba(16, 21, 34, 0.7);
+      border-color: rgba(148, 163, 184, 0.35);
+      color: var(--ce-text);
+    }
+    .btn-secondary:hover { border-color: rgba(245, 247, 250, 0.35); }
+    .btn-tertiary {
+      background: transparent;
+      color: var(--ce-text-muted);
+      min-height: 36px;
+      padding: 0 10px;
+    }
+    .btn-tertiary:hover { color: var(--ce-text); }
+    .btn-danger {
+      background: transparent;
+      border-color: var(--ce-danger);
+      color: var(--ce-danger);
+    }
+    .btn-disabled, .btn:disabled {
+      background: #151a27;
+      color: #667085;
+      border-color: #1c2333;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .workspace-scroll {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: flex-end;
+    }
+    .page-header h1 {
+      margin: 0 0 8px;
+      font-family: var(--ce-font-display);
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .page-header p {
+      margin: 0;
+      color: var(--ce-text-muted);
+      max-width: 540px;
+      font-size: 14px;
+    }
+    .header-actions { display: flex; gap: 10px; flex-shrink: 0; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+    .col-8 { grid-column: span 8; }
+    .col-7 { grid-column: span 7; }
+    .col-5 { grid-column: span 5; }
+    .col-4 { grid-column: span 4; }
+    .col-12 { grid-column: span 12; }
+
+    .card {
+      position: relative;
+      background: var(--ce-surface);
+      border: 1px solid var(--ce-border);
+      border-radius: var(--ce-radius-panel);
+      padding: 18px 18px 16px;
+      box-shadow: var(--ce-shadow-soft);
+      transition: transform var(--ce-duration) var(--ce-ease), border-color var(--ce-duration) var(--ce-ease), box-shadow var(--ce-duration) var(--ce-ease);
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--ce-border-strong);
+      box-shadow: var(--ce-shadow-card-hover);
+    }
+    .card.glow::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      background: radial-gradient(ellipse 80% 70% at 20% 0%, var(--ce-emerald-glow), transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.9;
+    }
+    .card > * { position: relative; z-index: 1; }
+    .card-kicker {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      color: var(--ce-text-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .metric {
+      font-family: var(--ce-font-display);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .metric.mono { font-family: var(--ce-font-mono); font-size: 26px; }
+    .sub { margin-top: 6px; color: var(--ce-text-muted); font-size: 13px; }
+    .foot {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--ce-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ce-text-muted);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--ce-border);
+      background: rgba(245, 247, 250, 0.03);
+      color: var(--ce-text-muted);
+    }
+    .chip.success {
+      color: var(--ce-emerald);
+      border-color: rgba(56, 242, 140, 0.28);
+      background: rgba(56, 242, 140, 0.08);
+    }
+    .chip.amber {
+      color: var(--ce-amber);
+      border-color: rgba(245, 185, 66, 0.3);
+      background: var(--ce-amber-muted);
+    }
+    .chip.danger {
+      color: var(--ce-danger);
+      border-color: rgba(240, 113, 120, 0.3);
+      background: var(--ce-danger-muted);
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    .panel-head h2 {
+      margin: 0 0 4px;
+      font-family: var(--ce-font-display);
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .panel-head p { margin: 0; color: var(--ce-text-muted); font-size: 13px; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--ce-border);
+      background: transparent;
+      color: var(--ce-text-muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill.active {
+      background: var(--ce-emerald-muted);
+      border-color: rgba(56, 242, 140, 0.35);
+      color: var(--ce-text);
+    }
+
+    .chart {
+      height: 210px;
+      border-radius: 14px;
+      border: 1px solid var(--ce-border);
+      background:
+        linear-gradient(180deg, rgba(56, 242, 140, 0.05), transparent 40%),
+        repeating-linear-gradient(0deg, transparent, transparent 41px, rgba(245,247,250,0.04) 42px),
+        #0c111c;
+      position: relative;
+      overflow: hidden;
+    }
+    .chart svg { width: 100%; height: 100%; display: block; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--ce-text-muted);
+    }
+    .legend i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .summary-row {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ce-text-muted);
+    }
+    .summary-row strong { color: var(--ce-text); font-weight: 600; }
+
+    .score-wrap {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .score {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at center, #0c111c 62%, transparent 63%),
+        conic-gradient(var(--ce-emerald) 0 92%, rgba(148,163,184,0.2) 0);
+    }
+    .score strong {
+      font-family: var(--ce-font-display);
+      font-size: 22px;
+      display: block;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .score span { font-size: 11px; color: var(--ce-text-muted); }
+    .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--ce-text-muted);
+    }
+    .checklist li svg { color: var(--ce-emerald); flex-shrink: 0; margin-top: 2px; }
+    .warn-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(245, 185, 66, 0.35);
+      background: var(--ce-amber-muted);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 13px;
+      color: #f8d48a;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .toolbar .search { flex: 1; min-width: 180px; height: 40px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      color: var(--ce-text-muted);
+      font-weight: 500;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--ce-border);
+      font-size: 12px;
+    }
+    td {
+      padding: 12px 8px;
+      border-bottom: 1px solid var(--ce-border);
+      vertical-align: middle;
+    }
+    td.mono, .mono { font-family: var(--ce-font-mono); font-size: 12px; }
+
+    .request-list { display: flex; flex-direction: column; gap: 12px; }
+    .request {
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--ce-border);
+      background: rgba(7, 10, 18, 0.35);
+    }
+    .request.disabled-policy {
+      border-color: rgba(240, 113, 120, 0.28);
+      background: rgba(240, 113, 120, 0.06);
+    }
+    .request h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .request .meta { color: var(--ce-text-muted); font-size: 12px; margin-bottom: 12px; }
+    .request .row-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .guidance {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .guidance article h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      font-family: var(--ce-font-display);
+    }
+    .guidance article p {
+      margin: 0 0 14px;
+      color: var(--ce-text-muted);
+      font-size: 13px;
+      min-height: 40px;
+    }
+
+    /* Toast + drawer + modal */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(56, 242, 140, 0.35);
+      background: #0f1a14;
+      box-shadow: var(--ce-shadow-soft);
+      font-size: 13px;
+    }
+    .toast.show { display: inline-flex; }
+    .drawer-backdrop, .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ce-ease);
+      z-index: 40;
+    }
+    .drawer-backdrop.open, .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(400px, 100%);
+      height: 100%;
+      background: #0c111c;
+      border-left: 1px solid var(--ce-border);
+      z-index: 41;
+      transform: translateX(104%);
+      transition: transform 220ms var(--ce-ease);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer h2 { margin: 0; font-family: var(--ce-font-display); font-size: 20px; }
+    .drawer p { margin: 0; color: var(--ce-text-muted); font-size: 14px; }
+    .modal {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: min(480px, calc(100% - 32px));
+      transform: translate(-50%, -46%);
+      background: var(--ce-surface);
+      border: 1px solid var(--ce-border-strong);
+      border-radius: 18px;
+      padding: 22px;
+      z-index: 42;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ce-ease), transform 180ms var(--ce-ease);
+    }
+    .modal.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+    }
+    .modal h2 { margin: 0 0 8px; font-family: var(--ce-font-display); font-size: 20px; }
+    .modal p { margin: 0 0 14px; color: var(--ce-text-muted); font-size: 14px; }
+    .modal label { display: block; font-size: 12px; color: var(--ce-text-muted); margin-bottom: 6px; }
+    .modal input {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--ce-border-strong);
+      background: #0a0e18;
+      padding: 0 12px;
+      margin-bottom: 16px;
+      font-family: var(--ce-font-mono);
+      font-size: 13px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(7, 10, 18, 0.25);
+      border-top-color: var(--ce-ink);
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 72px 1fr; }
+      .brand-text, .workspace span:not(.chev), .nav-item span, .user-card div:not(.avatar), .nav-label { display: none; }
+      .sidebar { padding: 16px 10px; align-items: center; }
+      .brand, .user-card, .workspace { justify-content: center; padding-left: 0; padding-right: 0; }
+      .nav-item { justify-content: center; padding: 0; border-left-width: 0; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .col-8, .col-7, .col-5, .col-4 { grid-column: span 12; }
+      .topbar { grid-template-columns: 1fr; height: auto; padding: 12px 16px; gap: 10px; }
+      .top-actions { justify-content: flex-start; flex-wrap: wrap; }
+    }
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(280px, 88vw);
+        z-index: 30;
+        transform: translateX(-105%);
+        transition: transform 200ms var(--ce-ease);
+        max-height: none;
+      }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .brand-text, .workspace span, .nav-item span, .user-card div, .nav-label { display: initial; }
+      .nav-item { justify-content: flex-start; padding: 0 12px; border-left-width: 3px; }
+      .grid-4, .guidance { grid-template-columns: 1fr; }
+      .page-header { flex-direction: column; align-items: flex-start; }
+      .workspace-scroll { padding: 16px; }
+      table, thead { display: none; }
+      .mobile-rows { display: flex; flex-direction: column; gap: 10px; }
+      .mobile-row {
+        border: 1px solid var(--ce-border);
+        border-radius: 14px;
+        padding: 12px;
+        background: rgba(7, 10, 18, 0.35);
+      }
+    }
+    @media (min-width: 721px) {
+      .mobile-rows { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Primary">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CE</div>
+        <div class="brand-text">
+          <strong>CE EMPIRE</strong>
+          <span>CONTROL CENTER</span>
+        </div>
+      </div>
+
+      <button class="workspace" type="button" aria-label="Workspace switcher">
+        <span>Production Workspace</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+
+      <nav class="nav" aria-label="Main">
+        <div class="nav-label">Navigate</div>
+        <button class="nav-item active" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 13h7V4H4v9zm9 7h7V11h-7v9zM13 4v5h7V4h-7zM4 20h7v-5H4v5z"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          <span>MCP Tools</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
+          <span>Data Access</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.1-6-2.5m12 4.5v-3.8c0-1 .3-1.7 1-2.3 3.2-.3 6.5-1.4 6.5-6.7 0-1.4-.5-2.5-1.3-3.4.1-.3.6-1.7-.1-3.4 0 0-1.1-.3-3.5 1.3a12 12 0 00-6 0C7.9 2.1 6.8 2.4 6.8 2.4c-.7 1.7-.2 3.1-.1 3.4-.8.9-1.3 2-1.3 3.4 0 5.3 3.3 6.4 6.5 6.7.7.6 1 1.5 1 2.3V21"/></svg>
+          <span>Repositories</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span>Deployments</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-14h-7l1-6z"/></svg>
+          <span>Automations</span>
+        </button>
+        <button class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v7h-7"/><path d="M3 10V3h7"/><path d="M3 10l7 7"/></svg>
+          <span>Audit Log</span>
+        </button>
+
+        <div class="nav-bottom">
+          <div class="nav-label">System</div>
+          <button class="nav-item" type="button" id="nav-security">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/></svg>
+            <span>Security Center</span>
+          </button>
+          <button class="nav-item" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9c.4.7 1.2 1.1 2 1.1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+            <span>Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="user-card">
+        <div class="avatar" aria-hidden="true">AO<span class="online" title="Online"></span></div>
+        <div>
+          <strong>Admin Operator</strong>
+          <span>Platform Owner</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="breadcrumb">Control Center / <b>Overview</b></div>
+        <label class="search" aria-label="Global search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
+          <input type="search" placeholder="Search tools, repositories, deployments, audit events" />
+        </label>
+        <div class="top-actions">
+          <button class="env-pill" type="button" aria-label="Environment Production, live">
+            <span class="dot" aria-hidden="true"></span>
+            Production
+          </button>
+          <button class="icon-btn" type="button" aria-label="Notifications, 3 unread">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5"/><path d="M9 17a3 3 0 006 0"/></svg>
+            <span class="badge" aria-hidden="true">3</span>
+          </button>
+          <button class="btn btn-secondary" type="button" id="btn-create-request">Create Request</button>
+          <button class="icon-btn" type="button" aria-label="Profile menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0116 0"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace-scroll">
+        <div class="page-header">
+          <div>
+            <h1>Operations Overview</h1>
+            <p>Monitor MCP access, infrastructure health, and controlled change requests.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" type="button">Export Audit Report</button>
+            <button class="btn btn-primary" type="button" id="btn-health-check">
+              <span class="label">Run Health Check</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="grid-4" aria-label="Key performance indicators">
+          <article class="card glow">
+            <div class="card-kicker">
+              <span>MCP Server Status</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/></svg>
+            </div>
+            <div class="metric"><span class="dot" aria-hidden="true"></span>Operational</div>
+            <div class="sub mono">99.98% uptime</div>
+            <div class="foot">
+              <span class="mono">Last check: 2 min ago</span>
+              <button class="btn btn-tertiary" type="button">View health</button>
+            </div>
+          </article>
+
+          <article class="card glow">
+            <div class="card-kicker">
+              <span>Secure Data Access</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="Shield"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <div class="metric">Read-only</div>
+            <div class="sub">Database policy enforced</div>
+            <div class="foot">
+              <span class="chip success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9"/></svg> No write access</span>
+              <span class="sr-only">Shield policy active</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker"><span>Latest Deployment</span></div>
+            <div class="metric"><span class="chip success" style="font-family:var(--ce-font-display);font-size:16px;">Passed</span></div>
+            <div class="sub">Production build</div>
+            <div class="foot">
+              <span class="mono">Completed 14 min ago</span>
+              <button class="btn btn-tertiary" type="button">View deployment</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker"><span>Pending Change Requests</span></div>
+            <div class="metric mono"><span class="dot amber" aria-hidden="true"></span>03</div>
+            <div class="sub">Awaiting review</div>
+            <div class="foot">
+              <span class="chip amber">Review required</span>
+              <button class="btn btn-tertiary" type="button">Review requests</button>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid-12" aria-label="Activity and security">
+          <article class="card col-8">
+            <div class="panel-head">
+              <div>
+                <h2>MCP Tool Activity</h2>
+                <p>Read-only requests and controlled operations during the last 24 hours</p>
+              </div>
+              <div class="pills" role="tablist" aria-label="Activity range">
+                <button class="pill" type="button">1H</button>
+                <button class="pill active" type="button" aria-pressed="true">24H</button>
+                <button class="pill" type="button">7D</button>
+                <button class="pill" type="button">30D</button>
+              </div>
+            </div>
+            <div class="chart" role="img" aria-label="Activity chart showing request volume and success trend">
+              <svg viewBox="0 0 760 210" preserveAspectRatio="none" aria-hidden="true">
+                <g fill="rgba(56,242,140,0.25)">
+                  <rect x="40" y="140" width="18" height="40" rx="3"/>
+                  <rect x="80" y="120" width="18" height="60" rx="3"/>
+                  <rect x="120" y="100" width="18" height="80" rx="3"/>
+                  <rect x="160" y="128" width="18" height="52" rx="3"/>
+                  <rect x="200" y="90" width="18" height="90" rx="3"/>
+                  <rect x="240" y="110" width="18" height="70" rx="3"/>
+                  <rect x="280" y="78" width="18" height="102" rx="3"/>
+                  <rect x="320" y="96" width="18" height="84" rx="3"/>
+                  <rect x="360" y="70" width="18" height="110" rx="3"/>
+                  <rect x="400" y="88" width="18" height="92" rx="3"/>
+                  <rect x="440" y="60" width="18" height="120" rx="3"/>
+                  <rect x="480" y="84" width="18" height="96" rx="3"/>
+                  <rect x="520" y="72" width="18" height="108" rx="3"/>
+                  <rect x="560" y="54" width="18" height="126" rx="3"/>
+                  <rect x="600" y="68" width="18" height="112" rx="3"/>
+                  <rect x="640" y="48" width="18" height="132" rx="3"/>
+                  <rect x="680" y="62" width="18" height="118" rx="3"/>
+                </g>
+                <path d="M40 150 C 100 140, 140 110, 200 105 S 300 90, 360 80 S 480 70, 560 55 S 660 50, 720 42" fill="none" stroke="#38F28C" stroke-width="2.5"/>
+                <path d="M40 165 C 120 160, 180 150, 260 145 S 420 130, 520 120 S 640 110, 720 100" fill="none" stroke="#42D7FF" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+              </svg>
+            </div>
+            <div class="legend">
+              <span><i style="background:#38F28C"></i>Database Schema</span>
+              <span><i style="background:#5CFFA3"></i>Financial Stats</span>
+              <span><i style="background:#42D7FF"></i>GitHub Read</span>
+              <span><i style="background:#94A3B8"></i>Vercel Status</span>
+            </div>
+            <div class="summary-row">
+              <span><strong>1,248</strong> successful requests</span>
+              <span><strong>0</strong> blocked policy violations</span>
+            </div>
+          </article>
+
+          <article class="card col-4">
+            <div class="panel-head">
+              <div>
+                <h2>Security Posture</h2>
+                <p>Controls currently enforced</p>
+              </div>
+            </div>
+            <div class="score-wrap">
+              <div class="score" role="img" aria-label="Security score 92 out of 100">
+                <div><strong>92</strong><span>/ 100</span></div>
+              </div>
+              <ul class="checklist">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> HTTP authentication enabled</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Database role is read-only</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Repository scope restricted</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> TLS encryption active</li>
+              </ul>
+            </div>
+            <button class="warn-box" type="button" id="btn-cert-warning" aria-label="Certificate verification requires review. Open details.">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 4.7L2.5 19a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 4.7a2 2 0 00-3.4 0z"/></svg>
+              <span>Certificate verification requires review</span>
+            </button>
+            <div style="margin-top:14px">
+              <button class="btn btn-secondary" type="button" style="width:100%" id="btn-open-security">Open Security Center</button>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid-12" aria-label="Requests">
+          <article class="card col-7">
+            <div class="panel-head">
+              <div>
+                <h2>Recent MCP Requests</h2>
+                <p>Latest audited tool invocations</p>
+              </div>
+            </div>
+            <div class="toolbar">
+              <label class="search">
+                <span class="sr-only">Search requests</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
+                <input type="search" placeholder="Search requests" />
+              </label>
+              <button class="btn btn-secondary" type="button" aria-label="Date range filter">Date range</button>
+              <button class="btn btn-tertiary" type="button">View all audit events</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Tool</th>
+                    <th scope="col">Requested By</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">Policy</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono">14:32</td>
+                    <td class="mono">ce_query_financial_stats</td>
+                    <td>AI Workspace</td>
+                    <td><span class="chip success">Success</span></td>
+                    <td><span class="chip">Read-only</span></td>
+                    <td><button class="btn btn-tertiary" type="button">View</button></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">14:28</td>
+                    <td class="mono">ce_get_db_schema</td>
+                    <td>Admin Operator</td>
+                    <td><span class="chip success">Success</span></td>
+                    <td><span class="chip">Read-only</span></td>
+                    <td><button class="btn btn-tertiary" type="button">View</button></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">14:15</td>
+                    <td class="mono">ce_read_github_file</td>
+                    <td>AI Workspace</td>
+                    <td><span class="chip success">Success</span></td>
+                    <td><span class="chip">Repo scoped</span></td>
+                    <td><button class="btn btn-tertiary" type="button">View</button></td>
+                  </tr>
+                  <tr>
+                    <td class="mono">13:56</td>
+                    <td class="mono">ce_get_vercel_deployments</td>
+                    <td>Admin Operator</td>
+                    <td><span class="chip success">Success</span></td>
+                    <td><span class="chip">Read-only</span></td>
+                    <td><button class="btn btn-tertiary" type="button">View</button></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="mobile-rows" aria-label="Requests as cards">
+                <div class="mobile-row">
+                  <div class="mono">14:32 · ce_query_financial_stats</div>
+                  <div class="sub">AI Workspace · <span class="chip success">Success</span> · Read-only</div>
+                </div>
+                <div class="mobile-row">
+                  <div class="mono">14:28 · ce_get_db_schema</div>
+                  <div class="sub">Admin Operator · <span class="chip success">Success</span> · Read-only</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card col-5">
+            <div class="panel-head">
+              <div>
+                <h2>Controlled Change Requests</h2>
+                <p>Branch and pull-request proposals only</p>
+              </div>
+            </div>
+            <div class="request-list">
+              <div class="request">
+                <h3>Update dashboard error handling</h3>
+                <div class="meta">Repository: <span class="mono">ce-empire-dashboard</span></div>
+                <div class="row-actions">
+                  <span class="chip amber">Requires review</span>
+                  <button class="btn btn-secondary" type="button">Review PR</button>
+                </div>
+              </div>
+              <div class="request">
+                <h3>Add deployment health endpoint</h3>
+                <div class="meta">Proposal not yet submitted</div>
+                <div class="row-actions">
+                  <span class="chip">Draft proposal</span>
+                  <button class="btn btn-secondary" type="button">Inspect</button>
+                </div>
+              </div>
+              <div class="request disabled-policy">
+                <h3>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg>
+                  Enable write tools
+                </h3>
+                <div class="meta">Blocked until policy exception is approved</div>
+                <div class="row-actions">
+                  <span class="chip danger">Disabled by policy</span>
+                  <button class="btn btn-danger" type="button" id="btn-enable-write" title="Requires two-step confirmation">Security review</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="card col-12" aria-label="Operational guidance">
+          <div class="panel-head">
+            <div>
+              <h2>Operational Guidance</h2>
+              <p>Recommended next actions for a safe operating posture</p>
+            </div>
+          </div>
+          <div class="guidance">
+            <article>
+              <h3>Review security alerts</h3>
+              <p>Verify access policies and TLS configuration.</p>
+              <button class="btn btn-secondary" type="button" id="btn-review-security">Review security</button>
+            </article>
+            <article>
+              <h3>Test MCP connection</h3>
+              <p>Validate tools through the Inspector workflow.</p>
+              <button class="btn btn-secondary" type="button">Open test console</button>
+            </article>
+            <article>
+              <h3>Prepare a code change</h3>
+              <p>Generate a proposal that creates a branch and pull request, never a direct production change.</p>
+              <button class="btn btn-primary" type="button" id="btn-prepare-change">Create request</button>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38F28C" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+    <span id="toast-text">Health check passed</span>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="security-drawer" aria-label="Security detail" role="dialog" aria-modal="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2>Certificate review</h2>
+      <button class="icon-btn" type="button" id="drawer-close" aria-label="Close security drawer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p>TLS is active, but certificate verification reported a pending review item for the MCP gateway edge certificate.</p>
+    <ul class="checklist">
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5B942" stroke-width="2" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Expiry window within 30 days</li>
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38F28C" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Chain of trust intact</li>
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38F28C" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> No private key material exposed in UI</li>
+    </ul>
+    <button class="btn btn-primary" type="button">Open Security Center</button>
+  </aside>
+
+  <div class="modal-backdrop" id="modal-backdrop" hidden></div>
+  <div class="modal" id="write-modal" role="dialog" aria-modal="true" aria-labelledby="write-modal-title">
+    <h2 id="write-modal-title">Enable write access</h2>
+    <p id="write-step-copy">Step 1 of 2 — Review impact and scope. This would expand MCP tools beyond read-only database and repository policies in Production.</p>
+    <div id="write-step-1">
+      <ul class="checklist" style="margin-bottom:16px">
+        <li>Scope: Production Workspace</li>
+        <li>Impact: write-capable MCP tools</li>
+        <li>Audit: all approvals logged</li>
+      </ul>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button" data-close-modal>Cancel</button>
+        <button class="btn btn-danger" type="button" id="write-continue">Continue</button>
+      </div>
+    </div>
+    <div id="write-step-2" hidden>
+      <label for="write-confirm">Type ENABLE WRITE ACCESS to approve</label>
+      <input id="write-confirm" autocomplete="off" spellcheck="false" aria-describedby="write-help" />
+      <p id="write-help" class="sub">Approval requires an exact match. Secrets remain hidden.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" type="button" data-close-modal>Cancel</button>
+        <button class="btn btn-disabled" type="button" id="write-approve" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg>
+          Approve write access
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="request-modal" role="dialog" aria-modal="true" aria-labelledby="request-modal-title">
+    <h2 id="request-modal-title">Create change request</h2>
+    <p>Confirm proposal details before opening a pull request. Direct production edits are not allowed.</p>
+    <ul class="checklist" style="margin-bottom:16px">
+      <li>Branch: <span class="mono">Cursor/feat-health-endpoint</span></li>
+      <li>Files: <span class="mono">src/routes/health.ts</span>, <span class="mono">tests/health.test.ts</span></li>
+      <li>Deployment impact: staging preview only</li>
+      <li>Approval owner: Admin Operator</li>
+    </ul>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" data-close-request>Cancel</button>
+      <button class="btn btn-primary" type="button" data-close-request>Submit proposal</button>
+    </div>
+  </div>
+
+  <script>
+    const healthBtn = document.getElementById("btn-health-check");
+    const toast = document.getElementById("toast");
+    const toastText = document.getElementById("toast-text");
+    const drawer = document.getElementById("security-drawer");
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+    const modal = document.getElementById("write-modal");
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const requestModal = document.getElementById("request-modal");
+
+    function showToast(message) {
+      toastText.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 3200);
+    }
+
+    healthBtn.addEventListener("click", () => {
+      const label = healthBtn.querySelector(".label");
+      healthBtn.classList.add("is-loading");
+      label.innerHTML = '<span class="spinner" aria-hidden="true"></span> Checking';
+      healthBtn.setAttribute("aria-busy", "true");
+      setTimeout(() => {
+        healthBtn.classList.remove("is-loading");
+        label.textContent = "Run Health Check";
+        healthBtn.removeAttribute("aria-busy");
+        const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        showToast("Health check passed · " + ts);
+      }, 1200);
+    });
+
+    function openDrawer() {
+      drawerBackdrop.hidden = false;
+      drawerBackdrop.classList.add("open");
+      drawer.classList.add("open");
+      document.getElementById("drawer-close").focus();
+    }
+    function closeDrawer() {
+      drawer.classList.remove("open");
+      drawerBackdrop.classList.remove("open");
+      setTimeout(() => { drawerBackdrop.hidden = true; }, 200);
+    }
+    document.getElementById("btn-cert-warning").addEventListener("click", openDrawer);
+    document.getElementById("btn-open-security").addEventListener("click", openDrawer);
+    document.getElementById("btn-review-security").addEventListener("click", openDrawer);
+    document.getElementById("nav-security").addEventListener("click", openDrawer);
+    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+    drawerBackdrop.addEventListener("click", closeDrawer);
+
+    function openWriteModal() {
+      document.getElementById("write-step-1").hidden = false;
+      document.getElementById("write-step-2").hidden = true;
+      document.getElementById("write-step-copy").textContent =
+        "Step 1 of 2 — Review impact and scope. This would expand MCP tools beyond read-only database and repository policies in Production.";
+      document.getElementById("write-confirm").value = "";
+      const approve = document.getElementById("write-approve");
+      approve.disabled = true;
+      approve.className = "btn btn-disabled";
+      modalBackdrop.hidden = false;
+      modalBackdrop.classList.add("open");
+      modal.classList.add("open");
+    }
+    function closeWriteModal() {
+      modal.classList.remove("open");
+      modalBackdrop.classList.remove("open");
+      setTimeout(() => { modalBackdrop.hidden = true; }, 180);
+    }
+    document.getElementById("btn-enable-write").addEventListener("click", openWriteModal);
+    document.querySelectorAll("[data-close-modal]").forEach((el) => el.addEventListener("click", closeWriteModal));
+    modalBackdrop.addEventListener("click", closeWriteModal);
+    document.getElementById("write-continue").addEventListener("click", () => {
+      document.getElementById("write-step-1").hidden = true;
+      document.getElementById("write-step-2").hidden = false;
+      document.getElementById("write-step-copy").textContent =
+        "Step 2 of 2 — Type ENABLE WRITE ACCESS to confirm. This action is audited.";
+      document.getElementById("write-confirm").focus();
+    });
+    document.getElementById("write-confirm").addEventListener("input", (e) => {
+      const ok = e.target.value === "ENABLE WRITE ACCESS";
+      const approve = document.getElementById("write-approve");
+      approve.disabled = !ok;
+      approve.className = ok ? "btn btn-danger" : "btn btn-disabled";
+    });
+    document.getElementById("write-approve").addEventListener("click", () => {
+      closeWriteModal();
+      showToast("Write access request recorded for approval · not enabled yet");
+    });
+
+    function openRequestModal() {
+      modalBackdrop.hidden = false;
+      modalBackdrop.classList.add("open");
+      requestModal.classList.add("open");
+    }
+    function closeRequestModal() {
+      requestModal.classList.remove("open");
+      if (!modal.classList.contains("open")) {
+        modalBackdrop.classList.remove("open");
+        setTimeout(() => { modalBackdrop.hidden = true; }, 180);
+      }
+    }
+    document.getElementById("btn-create-request").addEventListener("click", openRequestModal);
+    document.getElementById("btn-prepare-change").addEventListener("click", openRequestModal);
+    document.querySelectorAll("[data-close-request]").forEach((el) => el.addEventListener("click", closeRequestModal));
+
+    document.querySelectorAll(".pills .pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        pill.parentElement.querySelectorAll(".pill").forEach((p) => {
+          p.classList.remove("active");
+          p.setAttribute("aria-pressed", "false");
+        });
+        pill.classList.add("active");
+        pill.setAttribute("aria-pressed", "true");
+      });
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeDrawer();
+        closeWriteModal();
+        closeRequestModal();
+      }
+    });
+  </script>
+</body>
+</html>

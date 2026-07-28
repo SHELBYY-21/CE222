@@ -1,0 +1,43 @@
+/**
+ * CE Empire Control Center — design tokens
+ * Desktop canvas reference: 1440 × 1024
+ */
+
+:root {
+  /* Color */
+  --ce-bg: #070a12;
+  --ce-surface: #101522;
+  --ce-surface-elevated: rgba(16, 21, 34, 0.72);
+  --ce-border: rgba(245, 247, 250, 0.08);
+  --ce-border-strong: rgba(245, 247, 250, 0.14);
+  --ce-emerald: #38f28c;
+  --ce-emerald-hover: #5cffa3;
+  --ce-emerald-muted: rgba(56, 242, 140, 0.12);
+  --ce-emerald-glow: rgba(56, 242, 140, 0.18);
+  --ce-cyan: #42d7ff;
+  --ce-text: #f5f7fa;
+  --ce-text-muted: #94a3b8;
+  --ce-amber: #f5b942;
+  --ce-amber-muted: rgba(245, 185, 66, 0.14);
+  --ce-danger: #f07178;
+  --ce-danger-muted: rgba(240, 113, 120, 0.14);
+  --ce-ink: #070a12;
+
+  /* Typography */
+  --ce-font-ui: "Manrope", "Inter", system-ui, sans-serif;
+  --ce-font-display: "Space Grotesk", "Manrope", sans-serif;
+  --ce-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Layout */
+  --ce-sidebar-width: 256px;
+  --ce-topbar-height: 72px;
+  --ce-radius-panel: 18px;
+  --ce-radius-card: 16px;
+  --ce-radius-control: 12px;
+  --ce-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.28);
+  --ce-shadow-card-hover: 0 10px 32px rgba(0, 0, 0, 0.36);
+
+  /* Motion */
+  --ce-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ce-duration: 160ms;
+}
