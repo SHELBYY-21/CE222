@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "revyl": {
+      "type": "stdio",
+      "command": "revyl",
+      "args": [
+        "mcp",
+        "serve",
+        "--profile",
+        "dev"
+      ],
+      "env": {}
+    }
+  }
+}
