@@ -1,6 +1,7 @@
 ---
 name: scaffold-overview
 description: Scaffold the CE Empire Control Center Operations Overview page structure from the plugin mockup and design tokens.
+disable-model-invocation: true
 ---
 
 # Scaffold Overview

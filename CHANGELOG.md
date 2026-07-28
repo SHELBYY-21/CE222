@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-07-28
+
+- Migrate design-system, governance, and accessibility rules to `.cursor/skills/`
+- Migrate `scaffold-overview` and `review-governance-ux` commands to Agent Skills (`disable-model-invocation: true`)
+- Remove top-level `rules/` and `commands/` directories
+
 ## 1.1.0 — 2026-07-28
 
 - Add project Agent Skill at `.cursor/skills/ce-empire-control-center/`

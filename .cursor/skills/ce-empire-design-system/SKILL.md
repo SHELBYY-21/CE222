@@ -1,8 +1,6 @@
 ---
+name: ce-empire-design-system
 description: CE Empire Control Center visual design system — colors, type, surfaces, buttons, and layout.
-alwaysApply: false
-globs:
-  - "**/*.{tsx,ts,jsx,js,css,html,vue,svelte}"
 ---
 
 # CE Empire design system

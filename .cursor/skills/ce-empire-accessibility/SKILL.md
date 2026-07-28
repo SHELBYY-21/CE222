@@ -1,8 +1,6 @@
 ---
+name: ce-empire-accessibility
 description: Accessibility requirements for CE Empire Control Center (AA, focus, labels, touch).
-alwaysApply: false
-globs:
-  - "**/*.{tsx,ts,jsx,js,css,html,vue,svelte}"
 ---
 
 # CE Empire accessibility

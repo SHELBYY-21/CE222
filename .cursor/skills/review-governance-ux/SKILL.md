@@ -1,6 +1,7 @@
 ---
 name: review-governance-ux
 description: Review the current CE Empire UI for governance, secrecy, approval-flow, and accessibility compliance.
+disable-model-invocation: true
 ---
 
 # Review governance UX

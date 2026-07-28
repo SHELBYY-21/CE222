@@ -26,11 +26,9 @@ Cursor discovers local plugins automatically — no extra install step.
 
 | Type | Path | Purpose |
 | --- | --- | --- |
-| Rules | `rules/` | Design tokens, governance UX, accessibility |
 | Skills | `skills/` | Implement overview, apply tokens, change requests |
-| Project skill | `.cursor/skills/ce-empire-control-center/` | Agent entrypoint for Control Center UI work |
+| Project skills | `.cursor/skills/` | Design system, governance UX, accessibility, scaffold/review commands, Control Center entrypoint |
 | Agents | `agents/` | Dashboard implementation specialist |
-| Commands | `commands/` | Scaffold overview, review governance UX |
 | References | `references/` | Design tokens CSS + high-fidelity HTML mockup |
 
 ## Visual direction (summary)
@@ -63,10 +61,11 @@ Desktop canvas: **1440 × 1024**. Sidebar **256px**, top bar **72px**.
 
 ## Quick start for agents
 
-1. Read `rules/ce-empire-design-system.mdc` and `references/design-tokens.css`
+1. Read skill `ce-empire-design-system` and `references/design-tokens.css`
 2. Open `references/operations-overview-mockup.html` as the visual source of truth
 3. Use skill `implement-operations-overview` for the Overview page
 4. Use skill `governance-change-requests` for PR / write-access flows
+5. Slash skills: `scaffold-overview`, `review-governance-ux`
 
 ## License
 

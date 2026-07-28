@@ -1,8 +1,6 @@
 ---
+name: ce-empire-governance-ux
 description: Governance and security UX for CE Empire — approvals, secrets, and write-access controls.
-alwaysApply: false
-globs:
-  - "**/*.{tsx,ts,jsx,js,vue,svelte}"
 ---
 
 # CE Empire governance UX

@@ -12,7 +12,7 @@ Enterprise operations and governance console (not a trading terminal or crypto e
 
 1. Mockup: [references/operations-overview-mockup.html](../../../references/operations-overview-mockup.html)
 2. Tokens: [references/design-tokens.css](../../../references/design-tokens.css)
-3. Rules: `rules/ce-empire-design-system.mdc`, `rules/ce-empire-governance-ux.mdc`, `rules/ce-empire-accessibility.mdc`
+3. Skills: `ce-empire-design-system`, `ce-empire-governance-ux`, `ce-empire-accessibility`
 
 ## Visual tokens
 
@@ -60,4 +60,4 @@ AA contrast · cyan `focus-visible` · status = color + icon + text · 44px mobi
 - `skills/apply-ce-empire-tokens`
 - `skills/implement-operations-overview`
 - `skills/governance-change-requests`
-- Commands: `scaffold-overview`, `review-governance-ux`
+- Skills (slash): `scaffold-overview`, `review-governance-ux`
