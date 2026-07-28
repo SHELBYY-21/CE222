@@ -1,0 +1,19 @@
+{
+  "name": "ce-empire-control-center",
+  "version": "1.0.0",
+  "description": "Design system, governance UX, and implementation guidance for the CE Empire Control Center — a premium enterprise operations dashboard for MCP tools, secure data access, repositories, deployments, and approval-based AI change requests.",
+  "author": {
+    "name": "CE Empire",
+    "email": "tonanmiclucmara1988@hotmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "dashboard",
+    "enterprise",
+    "mcp",
+    "governance",
+    "design-system",
+    "operations",
+    "security"
+  ]
+}
