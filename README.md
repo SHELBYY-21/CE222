@@ -28,6 +28,7 @@ Cursor discovers local plugins automatically — no extra install step.
 | --- | --- | --- |
 | Rules | `rules/` | Design tokens, governance UX, accessibility |
 | Skills | `skills/` | Implement overview, apply tokens, change requests |
+| Project skill | `.cursor/skills/ce-empire-control-center/` | Agent entrypoint for Control Center UI work |
 | Agents | `agents/` | Dashboard implementation specialist |
 | Commands | `commands/` | Scaffold overview, review governance UX |
 | References | `references/` | Design tokens CSS + high-fidelity HTML mockup |
