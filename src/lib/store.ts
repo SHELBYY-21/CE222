@@ -25,7 +25,7 @@ import type {
   Notification,
   BalanceHistoryEntry,
 } from '@/domain/models';
-import { migratePersistedData, SCHEMA_VERSION } from '@/domain/migrations';
+import { SCHEMA_VERSION } from '@/domain/migrations';
 import {
   bankAccountRepository,
   deadMoneyRepository,
@@ -34,9 +34,10 @@ import {
   employeeRepository,
 } from '@/repositories';
 import { transactionService } from '@/services';
+import { useRemoteData, getAuthToken, AUTH_FLAG_KEY } from '@/lib/api-client';
+import * as remote from '@/lib/remote-actions';
 
 export type AuthStage = 'landing' | 'login' | 'app';
-const AUTH_KEY = 'ce-empire-auth';
 
 interface AppState {
   schemaVersion: number;
@@ -146,17 +147,22 @@ export const useStore = create<AppState>()(
       setGrokOpen: (open) => set({ grokOpen: open }),
 
       authStage:
-        typeof window !== 'undefined' && sessionStorage.getItem(AUTH_KEY) === '1'
+        typeof window !== 'undefined' && getAuthToken()
           ? 'app'
           : 'landing',
       setAuthStage: (stage) => {
         if (stage === 'app' && typeof window !== 'undefined') {
-          sessionStorage.setItem(AUTH_KEY, '1');
+          sessionStorage.setItem(AUTH_FLAG_KEY, '1');
         }
         set({ authStage: stage });
       },
       logout: () => {
-        if (typeof window !== 'undefined') sessionStorage.removeItem(AUTH_KEY);
+        if (typeof window !== 'undefined') {
+          import('@/lib/api-client').then(({ logoutRemote, useRemoteData: remote }) => {
+            if (remote()) logoutRemote().catch(() => undefined);
+          });
+          sessionStorage.removeItem(AUTH_FLAG_KEY);
+        }
         set({ authStage: 'login', grokOpen: false });
       },
 
@@ -188,12 +194,52 @@ export const useStore = create<AppState>()(
       tasks: [],
       notifications: [],
 
-      addBank: (bank) => { bankAccountRepository.createFromLegacy(bank); },
-      updateBank: (id, data) => { bankAccountRepository.updateFromLegacy(id, data); },
-      deleteBank: (id) => { bankAccountRepository.softDelete(id); },
-      toggleFavoriteBank: (id) => { bankAccountRepository.toggleFavorite(id); },
+      addBank: (bank) => {
+        if (useRemoteData()) {
+          void remote.remoteBankCreate(bank as unknown as Record<string, unknown>);
+          return;
+        }
+        bankAccountRepository.createFromLegacy(bank);
+      },
+      updateBank: (id, data) => {
+        if (useRemoteData()) {
+          void remote.remoteBankUpdate(id, data as unknown as Record<string, unknown>);
+          return;
+        }
+        bankAccountRepository.updateFromLegacy(id, data);
+      },
+      deleteBank: (id) => {
+        if (useRemoteData()) {
+          void remote.remoteBankDelete(id);
+          return;
+        }
+        bankAccountRepository.softDelete(id);
+      },
+      toggleFavoriteBank: (id) => {
+        if (useRemoteData()) {
+          const bank = bankAccountRepository.findById(id);
+          void remote.remoteBankToggleFavorite(id, bank?.isFavorite ?? false);
+          return;
+        }
+        bankAccountRepository.toggleFavorite(id);
+      },
 
       addTransaction: (t) => {
+        if (useRemoteData()) {
+          void remote.remoteTransactionCreate({
+            type: t.type,
+            category: t.category,
+            description: t.description,
+            amount: t.amount,
+            currency: 'THB',
+            bankAccountId: t.bankId,
+            date: t.date,
+            notes: t.notes,
+            attachmentUrl: t.attachmentUrl,
+            transactionStatus: 'completed',
+          });
+          return;
+        }
         transactionService.create({
           type: t.type,
           category: t.category,
@@ -211,6 +257,10 @@ export const useStore = create<AppState>()(
         });
       },
       updateTransaction: (id, data) => {
+        if (useRemoteData()) {
+          void remote.remoteTransactionUpdate(id, data as unknown as Record<string, unknown>);
+          return;
+        }
         const patch: Partial<DomainTransaction> = {};
         if (data.type) patch.type = data.type;
         if (data.category) patch.category = data.category;
@@ -222,9 +272,30 @@ export const useStore = create<AppState>()(
         if (data.attachmentUrl !== undefined) patch.attachmentUrl = data.attachmentUrl;
         transactionService.update(id, patch);
       },
-      deleteTransaction: (id) => { transactionService.delete(id); },
+      deleteTransaction: (id) => {
+        if (useRemoteData()) {
+          void remote.remoteTransactionDelete(id);
+          return;
+        }
+        transactionService.delete(id);
+      },
 
       addDeadMoney: (dm) => {
+        if (useRemoteData()) {
+          void remote.remoteDeadMoneyCreate({
+            platform: dm.platform,
+            email: dm.email,
+            password: dm.password,
+            phone: dm.phone,
+            owner: dm.owner,
+            expectedAmount: dm.expectedAmount,
+            expectedRelease: dm.expectedRelease,
+            deadMoneyStatus: dm.status,
+            notes: dm.notes,
+            isArchived: dm.isArchived ?? false,
+          });
+          return;
+        }
         deadMoneyRepository.create({
           platform: dm.platform,
           email: dm.email,
@@ -241,6 +312,10 @@ export const useStore = create<AppState>()(
         });
       },
       updateDeadMoney: (id, data) => {
+        if (useRemoteData()) {
+          void remote.remoteDeadMoneyUpdate(id, data as unknown as Record<string, unknown>);
+          return;
+        }
         const patch: Partial<DeadMoney> = {};
         if (data.platform) patch.platform = data.platform;
         if (data.email) patch.email = data.email;
@@ -253,8 +328,20 @@ export const useStore = create<AppState>()(
         if (data.notes !== undefined) patch.notes = data.notes;
         deadMoneyRepository.update(id, patch);
       },
-      deleteDeadMoney: (id) => { deadMoneyRepository.softDelete(id); },
-      archiveDeadMoney: (id) => { deadMoneyRepository.archive(id); },
+      deleteDeadMoney: (id) => {
+        if (useRemoteData()) {
+          void remote.remoteDeadMoneyDelete(id);
+          return;
+        }
+        deadMoneyRepository.softDelete(id);
+      },
+      archiveDeadMoney: (id) => {
+        if (useRemoteData()) {
+          void remote.remoteDeadMoneyArchive(id);
+          return;
+        }
+        deadMoneyRepository.archive(id);
+      },
 
       addEmployee: (emp) => {
         employeeRepository.create({
@@ -299,6 +386,17 @@ export const useStore = create<AppState>()(
         set((state) => ({ calendarEvents: state.calendarEvents.filter((e) => e.id !== id) })),
 
       addTask: (task) => {
+        if (useRemoteData()) {
+          void remote.remoteTaskCreate({
+            title: task.title,
+            description: task.description,
+            priority: task.priority,
+            taskStatus: task.status,
+            dueDate: task.dueDate,
+            assignee: task.assignee,
+          });
+          return;
+        }
         taskRepository.create({
           title: task.title,
           description: task.description,
@@ -310,6 +408,10 @@ export const useStore = create<AppState>()(
         });
       },
       updateTask: (id, data) => {
+        if (useRemoteData()) {
+          void remote.remoteTaskUpdate(id, data as unknown as Record<string, unknown>);
+          return;
+        }
         const patch: Partial<Task> = {};
         if (data.title) patch.title = data.title;
         if (data.description !== undefined) patch.description = data.description;
@@ -319,7 +421,13 @@ export const useStore = create<AppState>()(
         if (data.assignee !== undefined) patch.assignee = data.assignee;
         taskRepository.update(id, patch);
       },
-      deleteTask: (id) => { taskRepository.softDelete(id); },
+      deleteTask: (id) => {
+        if (useRemoteData()) {
+          void remote.remoteTaskDelete(id);
+          return;
+        }
+        taskRepository.softDelete(id);
+      },
 
       addNotification: (n) => {
         notificationRepository.create({
@@ -384,60 +492,14 @@ export const useStore = create<AppState>()(
     {
       name: 'ce-empire-data',
       version: SCHEMA_VERSION,
-      migrate: (persisted, version) => {
-        const raw = persisted as Record<string, unknown>;
-        if (version < SCHEMA_VERSION) {
-          const migrated = migratePersistedData(raw);
-          return {
-            ...raw,
-            schemaVersion: SCHEMA_VERSION,
-            bankAccounts: migrated.bankAccounts,
-            domainTransactions: migrated.transactions,
-            domainDeadMonies: migrated.deadMonies,
-            domainEmployees: migrated.employees,
-            domainTasks: migrated.tasks,
-            domainNotifications: migrated.notifications,
-            balanceHistory: migrated.balanceHistory,
-            banks: migrated.bankAccounts.map((a) => ({
-              id: a.id,
-              bankCode: a.bankCode,
-              bankName: a.bankName,
-              accountHolder: a.accountName,
-              accountNumber: a.accountNumber,
-              balance: parseFloat(a.currentBalance),
-              status: a.status === 'frozen' ? 'frozen' : a.status === 'inactive' ? 'inactive' : 'active',
-              colorTag: a.colorTag,
-              notes: a.notes,
-              isFavorite: a.isFavorite,
-              createdAt: a.createdAt,
-              updatedAt: a.updatedAt,
-            })),
-          };
-        }
-        return persisted as AppState;
-      },
+      migrate: (persisted) => persisted as AppState,
       partialize: (state) => ({
         schemaVersion: state.schemaVersion,
-        bankAccounts: state.bankAccounts,
-        domainTransactions: state.domainTransactions,
-        domainDeadMonies: state.domainDeadMonies,
-        domainEmployees: state.domainEmployees,
-        domainTasks: state.domainTasks,
-        domainNotifications: state.domainNotifications,
-        balanceHistory: state.balanceHistory,
-        accounts: state.accounts,
-        expenses: state.expenses,
-        agents: state.agents,
-        usdtCalcs: state.usdtCalcs,
         users: state.users,
         settings: state.settings,
-        banks: state.banks,
-        transactions: state.transactions,
-        deadMonies: state.deadMonies,
-        employees: state.employees,
         calendarEvents: state.calendarEvents,
-        tasks: state.tasks,
         notifications: state.notifications,
+        // Financial entities are NOT persisted to LocalStorage — server is source of truth
       }),
     }
   )

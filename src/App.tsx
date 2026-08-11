@@ -8,8 +8,11 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { LoginScreen } from '@/components/auth/LoginScreen';
 import { LandingScreen } from '@/components/landing/LandingScreen';
 import { useStore } from '@/lib/store';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
+import { useRemoteData, getAuthToken } from '@/lib/api-client';
+import { hydrateFromServer } from '@/lib/data-sync';
+import { PageError } from '@/components/patterns/PageState';
 
 // Lazy-loaded pages
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
@@ -58,6 +61,33 @@ function AppRouter() {
   );
 }
 
+function DataBootstrap({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(!useRemoteData());
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!useRemoteData() || !getAuthToken()) {
+      setReady(true);
+      return;
+    }
+    hydrateFromServer()
+      .then(() => setReady(true))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load data'));
+  }, []);
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-[#0F1419] flex items-center justify-center p-6">
+        <PageError message={error} onRetry={() => window.location.reload()} />
+      </div>
+    );
+  }
+
+  if (!ready) return <PageLoader />;
+
+  return <>{children}</>;
+}
+
 function AppShell() {
   const { authStage, setAuthStage } = useStore();
 
@@ -74,16 +104,18 @@ function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0F1419]">
-      <TopBar />
-      <div className="flex max-w-[1440px] mx-auto px-3 sm:px-4 lg:px-6">
-        <Sidebar />
-        <main className="flex-1 py-4 lg:pl-4 min-w-0 pb-24 lg:pb-6">
-          <AppRouter />
-        </main>
+    <DataBootstrap>
+      <div className="min-h-screen bg-[#0F1419]">
+        <TopBar />
+        <div className="flex max-w-[1440px] mx-auto px-3 sm:px-4 lg:px-6">
+          <Sidebar />
+          <main className="flex-1 py-4 lg:pl-4 min-w-0 pb-24 lg:pb-6">
+            <AppRouter />
+          </main>
+        </div>
+        <BottomNav />
       </div>
-      <BottomNav />
-    </div>
+    </DataBootstrap>
   );
 }
 
