@@ -548,14 +548,32 @@ export const useStore = create<AppState>()(
       name: 'ce-empire-data',
       version: SCHEMA_VERSION,
       migrate: (persisted) => persisted as AppState,
-      partialize: (state) => ({
-        schemaVersion: state.schemaVersion,
-        users: state.users,
-        settings: state.settings,
-        calendarEvents: state.calendarEvents,
-        notifications: state.notifications,
-        // Financial entities are NOT persisted to LocalStorage — server is source of truth
-      }),
+      partialize: (state) => {
+        const base = {
+          schemaVersion: state.schemaVersion,
+          users: state.users,
+          settings: state.settings,
+          calendarEvents: state.calendarEvents,
+          notifications: state.notifications,
+        };
+        // Remote mode: server is source of truth for financial entities.
+        // Local mode: persist financial entities for offline/dev continuity.
+        if (!useRemoteData()) {
+          return {
+            ...base,
+            bankAccounts: state.bankAccounts,
+            domainTransactions: state.domainTransactions,
+            domainDeadMonies: state.domainDeadMonies,
+            domainTasks: state.domainTasks,
+            balanceHistory: state.balanceHistory,
+            banks: state.banks,
+            transactions: state.transactions,
+            deadMonies: state.deadMonies,
+            tasks: state.tasks,
+          };
+        }
+        return base;
+      },
     }
   )
 );
