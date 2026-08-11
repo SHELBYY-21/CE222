@@ -14,7 +14,9 @@ import {
 
 async function ensureBootstrapUser() {
   const username = (process.env.BOSS_USERNAME ?? 'BOSS').trim();
-  const passwordHash = process.env.BOSS_PASSWORD_HASH?.trim();
+  const fromHash = process.env.BOSS_PASSWORD_HASH?.trim();
+  const fromPassword = process.env.BOSS_PASSWORD?.trim();
+  const passwordHash = fromHash || (fromPassword ? sha256Hex(fromPassword) : '');
   if (!passwordHash) return;
 
   const existing = await db
