@@ -5,6 +5,9 @@ import {
   applyBalanceChange,
   db,
   getBankAccountForUser,
+  getDeadMoneyForUser,
+  getTaskForUser,
+  getTransactionForUser,
   recordBalanceHistory,
   requireSession,
 } from './_shared/db.ts';
@@ -12,23 +15,23 @@ import {
   ALLOWED_COLLECTIONS,
   ApiError,
   balanceDelta,
+  CORS_HEADERS,
   errorResponse,
   fromMinor,
   jsonResponse,
   toMinor,
 } from './_shared/utils.ts';
 
-type Action = 'list' | 'get' | 'create' | 'update' | 'soft_delete';
+const ACTIONS = ['list', 'get', 'create', 'update', 'soft_delete'] as const;
+type Action = (typeof ACTIONS)[number];
 
 function parseAction(request: Request, body: Record<string, unknown>): Action {
   const url = new URL(request.url);
-  const fromQuery = url.searchParams.get('action');
-  const fromBody = body.action;
-  const action = String(fromBody ?? fromQuery ?? 'list') as Action;
-  if (!['list', 'get', 'create', 'update', 'soft_delete'].includes(action)) {
+  const action = String(body.action ?? url.searchParams.get('action') ?? 'list');
+  if (!(ACTIONS as readonly string[]).includes(action)) {
     throw new ApiError(400, 'Invalid action', 'VALIDATION_ERROR');
   }
-  return action;
+  return action as Action;
 }
 
 function parseCollection(request: Request, body: Record<string, unknown>): string {
@@ -38,6 +41,14 @@ function parseCollection(request: Request, body: Record<string, unknown>): strin
     throw new ApiError(400, 'Collection not allowed', 'VALIDATION_ERROR');
   }
   return collection;
+}
+
+function requireData(body: Record<string, unknown>): Record<string, unknown> {
+  const data = body.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new ApiError(400, 'Missing data payload', 'VALIDATION_ERROR');
+  }
+  return data as Record<string, unknown>;
 }
 
 function mapBankAccount(row: typeof schema.bankAccounts.$inferSelect) {
@@ -141,8 +152,8 @@ async function handleBankAccounts(userId: string, action: Action, body: Record<s
   }
 
   if (action === 'create') {
-    const data = body.data as Record<string, unknown>;
-    if (!data?.bankCode || !data?.accountName || !data?.accountNumber) {
+    const data = requireData(body);
+    if (!data.bankCode || !data.accountName || !data.accountNumber) {
       throw new ApiError(400, 'Missing required bank account fields', 'VALIDATION_ERROR');
     }
     const balanceMinor = toMinor(String(data.currentBalance ?? data.balance ?? '0'));
@@ -176,8 +187,8 @@ async function handleBankAccounts(userId: string, action: Action, body: Record<s
 
   if (action === 'update') {
     const id = String(body.id ?? '');
-    const account = await getBankAccountForUser(userId, id);
-    const data = body.data as Record<string, unknown>;
+    await getBankAccountForUser(userId, id);
+    const data = requireData(body);
     const patch: Partial<typeof schema.bankAccounts.$inferInsert> = { updatedAt: now };
 
     if (data.bankCode != null) patch.bankCode = String(data.bankCode);
@@ -231,7 +242,6 @@ async function applyTransactionEffect(
   if (delta === 0n) return;
   await applyBalanceChange(userId, txn.bankAccountId, delta, 'transaction');
   if (txn.type === 'transfer' && txn.toBankAccountId) {
-    await getBankAccountForUser(userId, txn.toBankAccountId);
     await applyBalanceChange(userId, txn.toBankAccountId, -delta, 'transaction');
   }
 }
@@ -248,18 +258,12 @@ async function handleTransactions(userId: string, action: Action, body: Record<s
   }
 
   if (action === 'get') {
-    const id = String(body.id ?? '');
-    const rows = await db
-      .select()
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.id, id), eq(schema.transactions.userId, userId)))
-      .limit(1);
-    if (!rows[0] || rows[0].status === 'deleted') throw new ApiError(404, 'Transaction not found', 'NOT_FOUND');
-    return { item: mapTransaction(rows[0]) };
+    const txn = await getTransactionForUser(userId, String(body.id ?? ''));
+    return { item: mapTransaction(txn) };
   }
 
   if (action === 'create') {
-    const data = body.data as Record<string, unknown>;
+    const data = requireData(body);
     const bankAccountId = String(data.bankAccountId ?? data.bankId ?? '');
     await getBankAccountForUser(userId, bankAccountId);
     const amountMinor = toMinor(String(data.amount ?? '0'));
@@ -295,17 +299,11 @@ async function handleTransactions(userId: string, action: Action, body: Record<s
 
   if (action === 'update') {
     const id = String(body.id ?? '');
-    const existingRows = await db
-      .select()
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.id, id), eq(schema.transactions.userId, userId)))
-      .limit(1);
-    const existing = existingRows[0];
-    if (!existing || existing.status === 'deleted') throw new ApiError(404, 'Transaction not found', 'NOT_FOUND');
+    const existing = await getTransactionForUser(userId, id);
 
     await applyTransactionEffect(userId, existing, 'revert');
 
-    const data = body.data as Record<string, unknown>;
+    const data = requireData(body);
     const patch: Partial<typeof schema.transactions.$inferInsert> = { updatedAt: now };
     if (data.type != null) patch.type = String(data.type);
     if (data.category != null) patch.category = String(data.category);
@@ -327,13 +325,7 @@ async function handleTransactions(userId: string, action: Action, body: Record<s
 
   if (action === 'soft_delete') {
     const id = String(body.id ?? '');
-    const existingRows = await db
-      .select()
-      .from(schema.transactions)
-      .where(and(eq(schema.transactions.id, id), eq(schema.transactions.userId, userId)))
-      .limit(1);
-    const existing = existingRows[0];
-    if (!existing || existing.status === 'deleted') throw new ApiError(404, 'Transaction not found', 'NOT_FOUND');
+    const existing = await getTransactionForUser(userId, id);
 
     await applyTransactionEffect(userId, existing, 'revert');
     const [row] = await db
@@ -359,19 +351,13 @@ async function handleDeadMoney(userId: string, action: Action, body: Record<stri
   }
 
   if (action === 'get') {
-    const id = String(body.id ?? '');
-    const rows = await db
-      .select()
-      .from(schema.deadMoney)
-      .where(and(eq(schema.deadMoney.id, id), eq(schema.deadMoney.userId, userId)))
-      .limit(1);
-    if (!rows[0] || rows[0].status === 'deleted') throw new ApiError(404, 'Dead money not found', 'NOT_FOUND');
-    return { item: mapDeadMoney(rows[0]) };
+    const row = await getDeadMoneyForUser(userId, String(body.id ?? ''));
+    return { item: mapDeadMoney(row) };
   }
 
   if (action === 'create') {
-    const data = body.data as Record<string, unknown>;
-    if (!data?.platform || !data?.owner) {
+    const data = requireData(body);
+    if (!data.platform || !data.owner) {
       throw new ApiError(400, 'Missing required dead money fields', 'VALIDATION_ERROR');
     }
     const [row] = await db
@@ -399,14 +385,9 @@ async function handleDeadMoney(userId: string, action: Action, body: Record<stri
 
   if (action === 'update') {
     const id = String(body.id ?? '');
-    const rows = await db
-      .select()
-      .from(schema.deadMoney)
-      .where(and(eq(schema.deadMoney.id, id), eq(schema.deadMoney.userId, userId)))
-      .limit(1);
-    if (!rows[0] || rows[0].status === 'deleted') throw new ApiError(404, 'Dead money not found', 'NOT_FOUND');
+    await getDeadMoneyForUser(userId, id);
 
-    const data = body.data as Record<string, unknown>;
+    const data = requireData(body);
     const patch: Partial<typeof schema.deadMoney.$inferInsert> = { updatedAt: now };
     if (data.platform != null) patch.platform = String(data.platform);
     if (data.owner != null) patch.owner = String(data.owner);
@@ -451,19 +432,13 @@ async function handleTasks(userId: string, action: Action, body: Record<string, 
   }
 
   if (action === 'get') {
-    const id = String(body.id ?? '');
-    const rows = await db
-      .select()
-      .from(schema.tasks)
-      .where(and(eq(schema.tasks.id, id), eq(schema.tasks.userId, userId)))
-      .limit(1);
-    if (!rows[0] || rows[0].status === 'deleted') throw new ApiError(404, 'Task not found', 'NOT_FOUND');
-    return { item: mapTask(rows[0]) };
+    const row = await getTaskForUser(userId, String(body.id ?? ''));
+    return { item: mapTask(row) };
   }
 
   if (action === 'create') {
-    const data = body.data as Record<string, unknown>;
-    if (!data?.title) throw new ApiError(400, 'Task title required', 'VALIDATION_ERROR');
+    const data = requireData(body);
+    if (!data.title) throw new ApiError(400, 'Task title required', 'VALIDATION_ERROR');
     const [row] = await db
       .insert(schema.tasks)
       .values({
@@ -484,7 +459,8 @@ async function handleTasks(userId: string, action: Action, body: Record<string, 
 
   if (action === 'update') {
     const id = String(body.id ?? '');
-    const data = body.data as Record<string, unknown>;
+    await getTaskForUser(userId, id);
+    const data = requireData(body);
     const patch: Partial<typeof schema.tasks.$inferInsert> = { updatedAt: now };
     if (data.title != null) patch.title = String(data.title);
     if (data.description != null) patch.description = String(data.description);
@@ -500,7 +476,6 @@ async function handleTasks(userId: string, action: Action, body: Record<string, 
       .set(patch)
       .where(and(eq(schema.tasks.id, id), eq(schema.tasks.userId, userId)))
       .returning();
-    if (!row) throw new ApiError(404, 'Task not found', 'NOT_FOUND');
     return { item: mapTask(row) };
   }
 
@@ -550,14 +525,8 @@ async function handleBalanceHistory(userId: string, action: Action, body: Record
 }
 
 export default async (request: Request) => {
-  const cors = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  };
-
   if (request.method === 'OPTIONS') {
-    return jsonResponse({}, 204, cors);
+    return jsonResponse({}, 204, CORS_HEADERS);
   }
 
   try {
@@ -574,28 +543,16 @@ export default async (request: Request) => {
     const collection = parseCollection(request, body);
     const action = parseAction(request, body);
 
-    let result: unknown;
-    switch (collection) {
-      case 'bank_accounts':
-        result = await handleBankAccounts(session.userId, action, body);
-        break;
-      case 'transactions':
-        result = await handleTransactions(session.userId, action, body);
-        break;
-      case 'dead_money':
-        result = await handleDeadMoney(session.userId, action, body);
-        break;
-      case 'tasks':
-        result = await handleTasks(session.userId, action, body);
-        break;
-      case 'balance_history':
-        result = await handleBalanceHistory(session.userId, action, body);
-        break;
-      default:
-        throw new ApiError(400, 'Collection not allowed', 'VALIDATION_ERROR');
-    }
+    const handlers: Record<string, (userId: string, action: Action, body: Record<string, unknown>) => Promise<unknown>> = {
+      bank_accounts: handleBankAccounts,
+      transactions: handleTransactions,
+      dead_money: handleDeadMoney,
+      tasks: handleTasks,
+      balance_history: handleBalanceHistory,
+    };
 
-    return jsonResponse(result, 200, cors);
+    const result = await handlers[collection](session.userId, action, body);
+    return jsonResponse(result, 200, CORS_HEADERS);
   } catch (err) {
     return errorResponse(err);
   }

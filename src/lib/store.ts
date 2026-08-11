@@ -196,21 +196,48 @@ export const useStore = create<AppState>()(
 
       addBank: (bank) => {
         if (useRemoteData()) {
-          void remote.remoteBankCreate(bank as unknown as Record<string, unknown>);
+          void remote.remoteMutation('Bank create', {
+            collection: 'bank_accounts',
+            action: 'create',
+            data: {
+              bankCode: bank.bankCode,
+              bankName: bank.bankName,
+              accountName: bank.accountHolder,
+              accountNumber: bank.accountNumber,
+              currentBalance: bank.balance,
+              status: bank.status,
+              colorTag: bank.colorTag,
+              notes: bank.notes,
+              isFavorite: bank.isFavorite,
+            },
+          });
           return;
         }
         bankAccountRepository.createFromLegacy(bank);
       },
       updateBank: (id, data) => {
         if (useRemoteData()) {
-          void remote.remoteBankUpdate(id, data as unknown as Record<string, unknown>);
+          void remote.remoteMutation('Bank update', {
+            collection: 'bank_accounts',
+            action: 'update',
+            id,
+            data: {
+              ...data,
+              ...(data.accountHolder != null ? { accountName: data.accountHolder } : {}),
+              ...(data.balance != null ? { currentBalance: data.balance } : {}),
+            },
+          });
           return;
         }
         bankAccountRepository.updateFromLegacy(id, data);
       },
       deleteBank: (id) => {
         if (useRemoteData()) {
-          void remote.remoteBankDelete(id);
+          void remote.remoteMutation('Bank delete', {
+            collection: 'bank_accounts',
+            action: 'soft_delete',
+            id,
+          });
           return;
         }
         bankAccountRepository.softDelete(id);
@@ -218,49 +245,47 @@ export const useStore = create<AppState>()(
       toggleFavoriteBank: (id) => {
         if (useRemoteData()) {
           const bank = bankAccountRepository.findById(id);
-          void remote.remoteBankToggleFavorite(id, bank?.isFavorite ?? false);
+          void remote.remoteMutation('Bank update', {
+            collection: 'bank_accounts',
+            action: 'update',
+            id,
+            data: { isFavorite: !(bank?.isFavorite ?? false) },
+          });
           return;
         }
         bankAccountRepository.toggleFavorite(id);
       },
 
       addTransaction: (t) => {
-        if (useRemoteData()) {
-          void remote.remoteTransactionCreate({
-            type: t.type,
-            category: t.category,
-            description: t.description,
-            amount: t.amount,
-            currency: 'THB',
-            bankAccountId: t.bankId,
-            date: t.date,
-            notes: t.notes,
-            attachmentUrl: t.attachmentUrl,
-            transactionStatus: 'completed',
-          });
-          return;
-        }
-        transactionService.create({
+        const payload = {
           type: t.type,
           category: t.category,
           description: t.description,
-          amount: String(t.amount),
-          currency: 'THB',
+          amount: t.amount,
+          currency: 'THB' as const,
           bankAccountId: t.bankId,
           date: t.date,
           notes: t.notes,
           attachmentUrl: t.attachmentUrl,
+          transactionStatus: 'completed' as const,
+        };
+        if (useRemoteData()) {
+          void remote.remoteMutation('Transaction create', {
+            collection: 'transactions',
+            action: 'create',
+            data: payload,
+          });
+          return;
+        }
+        transactionService.create({
+          ...payload,
+          amount: String(t.amount),
           tags: [],
           paymentMethod: 'transfer',
-          transactionStatus: 'completed',
           status: 'active',
         });
       },
       updateTransaction: (id, data) => {
-        if (useRemoteData()) {
-          void remote.remoteTransactionUpdate(id, data as unknown as Record<string, unknown>);
-          return;
-        }
         const patch: Partial<DomainTransaction> = {};
         if (data.type) patch.type = data.type;
         if (data.category) patch.category = data.category;
@@ -270,52 +295,58 @@ export const useStore = create<AppState>()(
         if (data.date) patch.date = data.date;
         if (data.notes !== undefined) patch.notes = data.notes;
         if (data.attachmentUrl !== undefined) patch.attachmentUrl = data.attachmentUrl;
+        if (useRemoteData()) {
+          void remote.remoteMutation('Transaction update', {
+            collection: 'transactions',
+            action: 'update',
+            id,
+            data: patch,
+          });
+          return;
+        }
         transactionService.update(id, patch);
       },
       deleteTransaction: (id) => {
         if (useRemoteData()) {
-          void remote.remoteTransactionDelete(id);
+          void remote.remoteMutation('Transaction delete', {
+            collection: 'transactions',
+            action: 'soft_delete',
+            id,
+          });
           return;
         }
         transactionService.delete(id);
       },
 
       addDeadMoney: (dm) => {
-        if (useRemoteData()) {
-          void remote.remoteDeadMoneyCreate({
-            platform: dm.platform,
-            email: dm.email,
-            password: dm.password,
-            phone: dm.phone,
-            owner: dm.owner,
-            expectedAmount: dm.expectedAmount,
-            expectedRelease: dm.expectedRelease,
-            deadMoneyStatus: dm.status,
-            notes: dm.notes,
-            isArchived: dm.isArchived ?? false,
-          });
-          return;
-        }
-        deadMoneyRepository.create({
+        const payload = {
           platform: dm.platform,
           email: dm.email,
           password: dm.password,
           phone: dm.phone,
           owner: dm.owner,
-          expectedAmount: String(dm.expectedAmount),
-          currency: 'THB',
+          expectedAmount: dm.expectedAmount,
           expectedRelease: dm.expectedRelease,
           deadMoneyStatus: dm.status,
           notes: dm.notes,
           isArchived: dm.isArchived ?? false,
+        };
+        if (useRemoteData()) {
+          void remote.remoteMutation('Dead money create', {
+            collection: 'dead_money',
+            action: 'create',
+            data: payload,
+          });
+          return;
+        }
+        deadMoneyRepository.create({
+          ...payload,
+          expectedAmount: String(dm.expectedAmount),
+          currency: 'THB',
           status: 'active',
         });
       },
       updateDeadMoney: (id, data) => {
-        if (useRemoteData()) {
-          void remote.remoteDeadMoneyUpdate(id, data as unknown as Record<string, unknown>);
-          return;
-        }
         const patch: Partial<DeadMoney> = {};
         if (data.platform) patch.platform = data.platform;
         if (data.email) patch.email = data.email;
@@ -326,18 +357,36 @@ export const useStore = create<AppState>()(
         if (data.expectedRelease) patch.expectedRelease = data.expectedRelease;
         if (data.status) patch.deadMoneyStatus = data.status;
         if (data.notes !== undefined) patch.notes = data.notes;
+        if (useRemoteData()) {
+          void remote.remoteMutation('Dead money update', {
+            collection: 'dead_money',
+            action: 'update',
+            id,
+            data: patch,
+          });
+          return;
+        }
         deadMoneyRepository.update(id, patch);
       },
       deleteDeadMoney: (id) => {
         if (useRemoteData()) {
-          void remote.remoteDeadMoneyDelete(id);
+          void remote.remoteMutation('Dead money delete', {
+            collection: 'dead_money',
+            action: 'soft_delete',
+            id,
+          });
           return;
         }
         deadMoneyRepository.softDelete(id);
       },
       archiveDeadMoney: (id) => {
         if (useRemoteData()) {
-          void remote.remoteDeadMoneyArchive(id);
+          void remote.remoteMutation('Dead money archive', {
+            collection: 'dead_money',
+            action: 'update',
+            id,
+            data: { isArchived: true, deadMoneyStatus: 'released' },
+          });
           return;
         }
         deadMoneyRepository.archive(id);
@@ -386,32 +435,25 @@ export const useStore = create<AppState>()(
         set((state) => ({ calendarEvents: state.calendarEvents.filter((e) => e.id !== id) })),
 
       addTask: (task) => {
-        if (useRemoteData()) {
-          void remote.remoteTaskCreate({
-            title: task.title,
-            description: task.description,
-            priority: task.priority,
-            taskStatus: task.status,
-            dueDate: task.dueDate,
-            assignee: task.assignee,
-          });
-          return;
-        }
-        taskRepository.create({
+        const payload = {
           title: task.title,
           description: task.description,
           priority: task.priority,
           taskStatus: task.status,
           dueDate: task.dueDate,
           assignee: task.assignee,
-          status: 'active',
-        });
-      },
-      updateTask: (id, data) => {
+        };
         if (useRemoteData()) {
-          void remote.remoteTaskUpdate(id, data as unknown as Record<string, unknown>);
+          void remote.remoteMutation('Task create', {
+            collection: 'tasks',
+            action: 'create',
+            data: payload,
+          });
           return;
         }
+        taskRepository.create({ ...payload, status: 'active' });
+      },
+      updateTask: (id, data) => {
         const patch: Partial<Task> = {};
         if (data.title) patch.title = data.title;
         if (data.description !== undefined) patch.description = data.description;
@@ -419,11 +461,24 @@ export const useStore = create<AppState>()(
         if (data.status) patch.taskStatus = data.status;
         if (data.dueDate !== undefined) patch.dueDate = data.dueDate;
         if (data.assignee !== undefined) patch.assignee = data.assignee;
+        if (useRemoteData()) {
+          void remote.remoteMutation('Task update', {
+            collection: 'tasks',
+            action: 'update',
+            id,
+            data: patch,
+          });
+          return;
+        }
         taskRepository.update(id, patch);
       },
       deleteTask: (id) => {
         if (useRemoteData()) {
-          void remote.remoteTaskDelete(id);
+          void remote.remoteMutation('Task delete', {
+            collection: 'tasks',
+            action: 'soft_delete',
+            id,
+          });
           return;
         }
         taskRepository.softDelete(id);

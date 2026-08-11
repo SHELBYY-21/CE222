@@ -1,51 +1,37 @@
 import { drizzle } from 'drizzle-orm/netlify-db';
-import { eq, and, ne, sql } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import * as schema from '../../../db/schema.ts';
-import { ApiError, hashToken } from './utils.ts';
+import { ApiError, getBearerToken, sha256Hex } from './utils.ts';
 
 export const db = drizzle({ schema });
 
 export async function requireSession(request: Request) {
-  const auth = request.headers.get('authorization');
-  if (!auth?.startsWith('Bearer ')) {
-    throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
-  }
-  const token = auth.slice(7).trim();
+  const token = getBearerToken(request);
   if (!token) throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
 
-  const tokenHash = hashToken(token);
+  const tokenHash = sha256Hex(token);
   const now = new Date().toISOString();
 
   const rows = await db
     .select({
-      sessionId: schema.sessions.id,
       userId: schema.sessions.userId,
+      expiresAt: schema.sessions.expiresAt,
       username: schema.users.username,
       userStatus: schema.users.status,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.tokenHash, tokenHash)))
+    .where(eq(schema.sessions.tokenHash, tokenHash))
     .limit(1);
 
   const row = rows[0];
   if (!row) throw new ApiError(401, 'Invalid or expired session', 'UNAUTHORIZED');
-
-  const session = await db
-    .select()
-    .from(schema.sessions)
-    .where(eq(schema.sessions.id, row.sessionId))
-    .limit(1);
-
-  if (!session[0] || session[0].expiresAt <= now) {
-    throw new ApiError(401, 'Session expired', 'UNAUTHORIZED');
-  }
-
+  if (row.expiresAt <= now) throw new ApiError(401, 'Session expired', 'UNAUTHORIZED');
   if (row.userStatus === 'deleted' || row.userStatus === 'inactive') {
     throw new ApiError(403, 'Account inactive', 'FORBIDDEN');
   }
 
-  return { userId: row.userId, username: row.username, token };
+  return { userId: row.userId, username: row.username };
 }
 
 export async function getBankAccountForUser(userId: string, bankAccountId: string) {
@@ -59,6 +45,39 @@ export async function getBankAccountForUser(userId: string, bankAccountId: strin
     throw new ApiError(404, 'Bank account not found', 'NOT_FOUND');
   }
   return account;
+}
+
+export async function getTransactionForUser(userId: string, id: string) {
+  const rows = await db
+    .select()
+    .from(schema.transactions)
+    .where(and(eq(schema.transactions.id, id), eq(schema.transactions.userId, userId)))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.status === 'deleted') throw new ApiError(404, 'Transaction not found', 'NOT_FOUND');
+  return row;
+}
+
+export async function getDeadMoneyForUser(userId: string, id: string) {
+  const rows = await db
+    .select()
+    .from(schema.deadMoney)
+    .where(and(eq(schema.deadMoney.id, id), eq(schema.deadMoney.userId, userId)))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.status === 'deleted') throw new ApiError(404, 'Dead money not found', 'NOT_FOUND');
+  return row;
+}
+
+export async function getTaskForUser(userId: string, id: string) {
+  const rows = await db
+    .select()
+    .from(schema.tasks)
+    .where(and(eq(schema.tasks.id, id), eq(schema.tasks.userId, userId)))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.status === 'deleted') throw new ApiError(404, 'Task not found', 'NOT_FOUND');
+  return row;
 }
 
 export async function recordBalanceHistory(

@@ -1,8 +1,16 @@
 import type { Config } from '@netlify/functions';
 import { eq, and, ne } from 'drizzle-orm';
 import * as schema from '../../db/schema.ts';
-import { db } from './_shared/db.ts';
-import { ApiError, errorResponse, generateSessionToken, hashToken, jsonResponse, sha256Hex } from './_shared/utils.ts';
+import { db, requireSession } from './_shared/db.ts';
+import {
+  ApiError,
+  CORS_HEADERS,
+  errorResponse,
+  generateSessionToken,
+  getBearerToken,
+  jsonResponse,
+  sha256Hex,
+} from './_shared/utils.ts';
 
 async function ensureBootstrapUser() {
   const username = (process.env.BOSS_USERNAME ?? 'BOSS').trim();
@@ -29,11 +37,7 @@ async function ensureBootstrapUser() {
 
 export default async (request: Request) => {
   if (request.method === 'OPTIONS') {
-    return jsonResponse({}, 204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    });
+    return jsonResponse({}, 204, CORS_HEADERS);
   }
 
   if (request.method !== 'POST') {
@@ -49,26 +53,20 @@ export default async (request: Request) => {
     const action = String((body as { action?: string }).action ?? 'login');
 
     if (action === 'logout') {
-      const auth = request.headers.get('authorization');
-      if (auth?.startsWith('Bearer ')) {
-        const tokenHash = hashToken(auth.slice(7).trim());
-        await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, tokenHash));
+      const token = getBearerToken(request);
+      if (token) {
+        await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, sha256Hex(token)));
       }
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true }, 200, CORS_HEADERS);
     }
 
     if (action === 'me') {
-      const auth = request.headers.get('authorization');
-      if (!auth?.startsWith('Bearer ')) throw new ApiError(401, 'Authentication required', 'UNAUTHORIZED');
-      const tokenHash = hashToken(auth.slice(7).trim());
-      const rows = await db
-        .select({ username: schema.users.username, userId: schema.users.id })
-        .from(schema.sessions)
-        .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-        .where(eq(schema.sessions.tokenHash, tokenHash))
-        .limit(1);
-      if (!rows[0]) throw new ApiError(401, 'Invalid session', 'UNAUTHORIZED');
-      return jsonResponse({ username: rows[0].username, userId: rows[0].userId });
+      const session = await requireSession(request);
+      return jsonResponse(
+        { username: session.username, userId: session.userId },
+        200,
+        CORS_HEADERS
+      );
     }
 
     const username = String((body as { username?: string }).username ?? '').trim();
@@ -87,26 +85,29 @@ export default async (request: Request) => {
       .where(and(eq(schema.users.username, username), ne(schema.users.status, 'deleted')))
       .limit(1);
 
-    let user = users[0];
+    const user = users[0];
     if (!user || user.passwordHash !== passwordHash) {
       throw new ApiError(401, 'Invalid credentials', 'UNAUTHORIZED');
     }
 
     const token = generateSessionToken();
-    const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
 
     await db.insert(schema.sessions).values({
       userId: user.id,
-      tokenHash,
+      tokenHash: sha256Hex(token),
       expiresAt,
     });
 
-    return jsonResponse({
-      token,
-      expiresAt,
-      user: { id: user.id, username: user.username, displayName: user.displayName },
-    });
+    return jsonResponse(
+      {
+        token,
+        expiresAt,
+        user: { id: user.id, username: user.username, displayName: user.displayName },
+      },
+      200,
+      CORS_HEADERS
+    );
   } catch (err) {
     return errorResponse(err);
   }

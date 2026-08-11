@@ -1,6 +1,6 @@
 import { dataApi } from '@/lib/api-client';
 import { useStore } from '@/lib/store';
-import type { BankAccount, Transaction, DeadMoney, Task, BalanceHistoryEntry } from '@/domain/models';
+import type { BankAccount, Transaction, DeadMoney, Task } from '@/domain/models';
 import type { Bank, Transaction as LegacyTransaction, DeadMoney as LegacyDeadMoney, Task as LegacyTask } from '@/lib/types';
 import { Decimal } from '@/lib/decimal';
 
@@ -89,7 +89,6 @@ export async function hydrateFromServer(): Promise<void> {
     transactions: domainTransactions.map(toLegacyTxn),
     deadMonies: domainDeadMonies.map(toLegacyDeadMoney),
     tasks: domainTasks.map(toLegacyTask),
-    balanceHistory: [] as BalanceHistoryEntry[],
   });
 }
 
