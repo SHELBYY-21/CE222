@@ -3,22 +3,24 @@ import { ArrowRight, Crown, Loader2, Lock, ShieldAlert, User } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { sha256Hex } from "@/lib/password";
 import { useStore } from "@/lib/store";
+import { loginRemote, useRemoteData, AUTH_FLAG_KEY } from "@/lib/api-client";
+import { hydrateFromServer, migrateLocalStorageOnce } from "@/lib/data-sync";
+import { toast } from "sonner";
 
 /**
  * Operator access gate for CE Empire.
  *
- * The built-in "BOSS" admin may always enter; additional operators created in
- * Settings → สร้างผู้ใช้งาน can also sign in. Passwords are never stored in
- * source or state as plaintext — we keep SHA-256 digests and compare hashes.
- * Note this is a client-side gate (suitable for an internal, trusted-device
- * tool); it is not a substitute for server-side auth for anything
- * internet-facing.
+ * Production (default): credentials are validated server-side via /api/auth.
+ * Local fallback (VITE_USE_LOCAL_DATA=true): client-side hash gate for offline dev.
  */
 const ADMIN_USER = "BOSS";
-const ADMIN_PASSWORD_SHA256 =
-  "c7356f6e41312ae224620c0782081e501fd078e2b70e72140a28ad2b6dd137fa";
+/** Used only when VITE_USE_LOCAL_DATA=true — not for production remote auth */
+const LOCAL_DEV_ADMIN_PASSWORD_SHA256 =
+  import.meta.env.VITE_USE_LOCAL_DATA === "true"
+    ? "c7356f6e41312ae224620c0782081e501fd078e2b70e72140a28ad2b6dd137fa"
+    : "";
 
-export const AUTH_STORAGE_KEY = "ce-empire-auth";
+export const AUTH_STORAGE_KEY = AUTH_FLAG_KEY;
 
 export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const users = useStore((s) => s.users);
@@ -34,12 +36,20 @@ export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
     setChecking(true);
     try {
       const name = username.trim();
+
+      if (useRemoteData()) {
+        await loginRemote(name, password);
+        await migrateLocalStorageOnce();
+        await hydrateFromServer();
+        onSuccess();
+        return;
+      }
+
       const hashed = await sha256Hex(password);
-      const isAdmin = name === ADMIN_USER && hashed === ADMIN_PASSWORD_SHA256;
+      const isAdmin = name === ADMIN_USER && hashed === LOCAL_DEV_ADMIN_PASSWORD_SHA256;
       const matchesUser = users.some(
         (u) => u.username === name && u.passwordHash === hashed
       );
-      // Constant-ish delay to avoid trivial timing differences.
       await new Promise((r) => setTimeout(r, 350));
       if (!isAdmin && !matchesUser) {
         setError("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
@@ -48,8 +58,10 @@ export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
       }
       sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
       onSuccess();
-    } catch {
-      setError("เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองอีกครั้ง");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเข้าสู่ระบบ";
+      setError(message);
+      toast.error(message);
     } finally {
       setChecking(false);
     }
