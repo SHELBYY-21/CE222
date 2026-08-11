@@ -99,8 +99,10 @@ export type TransactionType =
   | 'transfer'
   | 'investment'
   | 'salary'
+  | 'loan'
   | 'commission'
-  | 'refund';
+  | 'refund'
+  | 'recurring';
 
 export interface Transaction {
   id: string;
