@@ -1,10 +1,13 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '@/lib/store';
+import { bankAccountService } from '@/services';
 import { BANKS, getBankByCode } from '@/lib/banks';
 import { money, maskAccountNo, formatDate } from '@/lib/format';
+import { Decimal } from '@/lib/decimal';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { Bank } from '@/lib/types';
+import type { BankAccountType, Currency } from '@/domain/models';
 import {
   Plus,
   Search,
@@ -27,9 +30,10 @@ const STATUS_COLORS = {
 const STATUS_LABELS = { active: 'Active', inactive: 'Inactive', frozen: 'Frozen' };
 
 // ─── Bank Card ─────────────────────────────────────────────────────────────────
-function BankCard({ bank, onEdit, onDelete, onFavorite }: { bank: Bank; onEdit: (b: Bank) => void; onDelete: (id: string) => void; onFavorite: (id: string) => void }) {
+function BankCard({ bank, onEdit, onDelete, onFavorite, onDetail }: { bank: Bank; onEdit: (b: Bank) => void; onDelete: (id: string) => void; onFavorite: (id: string) => void; onDetail: (id: string) => void }) {
   const info = getBankByCode(bank.bankCode);
   const statusColor = STATUS_COLORS[bank.status];
+  const account = bankAccountService.getById(bank.id);
 
   const copyAccount = () => {
     navigator.clipboard.writeText(bank.accountNumber).then(() => toast.success('คัดลอกเลขบัญชีแล้ว'));
@@ -86,6 +90,12 @@ function BankCard({ bank, onEdit, onDelete, onFavorite }: { bank: Bank; onEdit: 
       <div>
         <p className="text-[11px] text-[#8FA6C8] mb-0.5">ยอดคงเหลือ</p>
         <p className="text-2xl font-bold font-mono text-white">฿{money(bank.balance)}</p>
+        {account && (
+          <div className="flex gap-3 mt-1 text-[10px] text-[#8FA6C8]">
+            <span>ใช้ได้: ฿{money(account.availableBalance)}</span>
+            {Decimal.isPositive(account.pendingBalance) && <span>รอ: ฿{money(account.pendingBalance)}</span>}
+          </div>
+        )}
       </div>
 
       {/* Color tag */}
@@ -108,6 +118,12 @@ function BankCard({ bank, onEdit, onDelete, onFavorite }: { bank: Bank; onEdit: 
           <Copy size={13} /> คัดลอก
         </button>
         <button
+          onClick={() => onDetail(bank.id)}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium text-[#8FA6C8] hover:text-[#7B6DFF] bg-[#1E2730] hover:bg-[#7B6DFF]/10 transition-colors"
+        >
+          ประวัติ
+        </button>
+        <button
           onClick={() => onEdit(bank)}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium text-[#8FA6C8] hover:text-white bg-[#1E2730] hover:bg-[#1E2730] transition-colors"
         >
@@ -127,7 +143,12 @@ function BankCard({ bank, onEdit, onDelete, onFavorite }: { bank: Bank; onEdit: 
 }
 
 // ─── Form Modal ────────────────────────────────────────────────────────────────
-const EMPTY: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'> = {
+type BankFormData = Omit<Bank, 'id' | 'createdAt' | 'updatedAt'> & {
+  accountType?: BankAccountType;
+  currency?: Currency;
+};
+
+const EMPTY: BankFormData = {
   bankCode: 'KBANK',
   bankName: '',
   accountHolder: '',
@@ -137,12 +158,27 @@ const EMPTY: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'> = {
   colorTag: '#00D4FF',
   notes: '',
   isFavorite: false,
+  accountType: 'savings',
+  currency: 'THB',
 };
 
-function BankModal({ initial, onSave, onClose }: { initial?: Bank; onSave: (data: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>) => void; onClose: () => void }) {
-  const [form, setForm] = useState<Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>>(
+function BankModal({ initial, onSave, onClose }: { initial?: Bank; onSave: (data: BankFormData) => void; onClose: () => void }) {
+  const account = initial ? bankAccountService.getById(initial.id) : undefined;
+  const [form, setForm] = useState<BankFormData>(
     initial
-      ? { bankCode: initial.bankCode, bankName: initial.bankName, accountHolder: initial.accountHolder, accountNumber: initial.accountNumber, balance: initial.balance, status: initial.status, colorTag: initial.colorTag, notes: initial.notes, isFavorite: initial.isFavorite }
+      ? {
+          bankCode: initial.bankCode,
+          bankName: initial.bankName,
+          accountHolder: initial.accountHolder,
+          accountNumber: initial.accountNumber,
+          balance: initial.balance,
+          status: initial.status,
+          colorTag: initial.colorTag,
+          notes: initial.notes,
+          isFavorite: initial.isFavorite,
+          accountType: account?.accountType ?? 'savings',
+          currency: account?.currency ?? 'THB',
+        }
       : { ...EMPTY }
   );
 
@@ -198,6 +234,32 @@ function BankModal({ initial, onSave, onClose }: { initial?: Bank; onSave: (data
         </div>
 
         <div>
+          <label className="block text-xs text-[#8FA6C8] mb-1.5">ประเภทบัญชี</label>
+          <div className="relative">
+            <select value={form.accountType ?? 'savings'} onChange={(e) => setForm((f) => ({ ...f, accountType: e.target.value as BankAccountType }))} className="w-full bg-[#1E2730] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2.5 text-sm text-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#00D4FF]/30">
+              <option value="savings">ออมทรัพย์</option>
+              <option value="checking">กระแสรายวัน</option>
+              <option value="business">ธุรกิจ</option>
+              <option value="investment">ลงทุน</option>
+              <option value="usdt">USDT</option>
+            </select>
+            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8FA6C8] pointer-events-none" />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#8FA6C8] mb-1.5">สกุลเงิน</label>
+          <div className="relative">
+            <select value={form.currency ?? 'THB'} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value as Currency }))} className="w-full bg-[#1E2730] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2.5 text-sm text-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#00D4FF]/30">
+              <option value="THB">THB (บาท)</option>
+              <option value="USD">USD (ดอลลาร์)</option>
+              <option value="USDT">USDT</option>
+            </select>
+            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8FA6C8] pointer-events-none" />
+          </div>
+        </div>
+
+        <div>
           <label className="block text-xs text-[#8FA6C8] mb-1.5">ยอดคงเหลือ (฿)</label>
           <input type="number" value={form.balance} onChange={(e) => setForm((f) => ({ ...f, balance: parseFloat(e.target.value) || 0 }))} className="w-full bg-[#1E2730] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2.5 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-[#00D4FF]/30" min="0" step="0.01" />
         </div>
@@ -236,31 +298,39 @@ function BankModal({ initial, onSave, onClose }: { initial?: Bank; onSave: (data
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function BanksPage() {
-  const { banks, addBank, updateBank, deleteBank, toggleFavoriteBank } = useStore();
+  const { banks, toggleFavoriteBank } = useStore();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | Bank['status']>('all');
   const [showModal, setShowModal] = useState(false);
   const [editTarget, setEditTarget] = useState<Bank | undefined>();
+  const [detailId, setDetailId] = useState<string | null>(null);
 
-  const totalBalance = useMemo(() => banks.reduce((s, b) => s + b.balance, 0), [banks]);
+  const totalBalance = useMemo(() => Decimal.toNumber(bankAccountService.getTotalBalance()), [banks]);
 
   const filtered = useMemo(() => {
-    return banks
-      .filter((b) => {
-        const q = search.toLowerCase();
-        const matchQ = !q || b.bankName.toLowerCase().includes(q) || b.accountHolder.toLowerCase().includes(q) || b.accountNumber.includes(q);
-        const matchStatus = filterStatus === 'all' || b.status === filterStatus;
-        return matchQ && matchStatus;
-      })
-      .sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
+    const status = filterStatus === 'all' ? undefined : (filterStatus === 'active' ? 'active' : filterStatus === 'inactive' ? 'inactive' : 'frozen');
+    return bankAccountService.search(search, status).map((a) => ({
+      id: a.id,
+      bankCode: a.bankCode,
+      bankName: a.bankName,
+      accountHolder: a.accountName,
+      accountNumber: a.accountNumber,
+      balance: Decimal.toNumber(a.currentBalance),
+      status: (a.status === 'frozen' ? 'frozen' : a.status === 'inactive' ? 'inactive' : 'active') as Bank['status'],
+      colorTag: a.colorTag,
+      notes: a.notes,
+      isFavorite: a.isFavorite,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+    }));
   }, [banks, search, filterStatus]);
 
-  const handleSave = (data: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const handleSave = (data: BankFormData) => {
     if (editTarget) {
-      updateBank(editTarget.id, data);
+      bankAccountService.update(editTarget.id, data);
       toast.success('อัปเดตบัญชีแล้ว');
     } else {
-      addBank(data);
+      bankAccountService.create(data);
       toast.success('เพิ่มบัญชีธนาคารแล้ว');
     }
     setShowModal(false);
@@ -268,11 +338,14 @@ export default function BanksPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (confirm('ต้องการลบบัญชีนี้?')) {
-      deleteBank(id);
+    if (confirm('ต้องการลบบัญชีนี้? (Soft delete)')) {
+      bankAccountService.delete(id);
       toast.success('ลบบัญชีแล้ว');
     }
   };
+
+  const detailAccount = detailId ? bankAccountService.getById(detailId) : null;
+  const balanceHistory = detailId ? bankAccountService.getBalanceHistory(detailId) : [];
 
   return (
     <div className="space-y-5">
@@ -348,6 +421,7 @@ export default function BanksPage() {
               onEdit={(b) => { setEditTarget(b); setShowModal(true); }}
               onDelete={handleDelete}
               onFavorite={toggleFavoriteBank}
+              onDetail={setDetailId}
             />
           ))}
         </div>
@@ -359,6 +433,41 @@ export default function BanksPage() {
           onSave={handleSave}
           onClose={() => { setShowModal(false); setEditTarget(undefined); }}
         />
+      )}
+
+      {detailAccount && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setDetailId(null)}>
+          <div className="glass rounded-[24px] p-6 w-full max-w-md space-y-4 animate-scale-in" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-white">รายละเอียดบัญชี</h3>
+              <button onClick={() => setDetailId(null)} className="p-2 rounded-lg hover:bg-[#1E2730] text-[#8FA6C8]"><X size={16} /></button>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">ธนาคาร</span><span className="text-white">{detailAccount.bankName}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">ชื่อบัญชี</span><span className="text-white">{detailAccount.accountName}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">เลขบัญชี</span><span className="font-mono text-white">{maskAccountNo(detailAccount.accountNumber)}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">ประเภท</span><span className="text-white">{detailAccount.accountType}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">สกุลเงิน</span><span className="text-white">{detailAccount.currency}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">ยอดคงเหลือ</span><span className="font-mono text-[#00D4FF]">฿{money(detailAccount.currentBalance)}</span></div>
+              <div className="flex justify-between"><span className="text-[#8FA6C8]">ยอดใช้ได้</span><span className="font-mono text-white">฿{money(detailAccount.availableBalance)}</span></div>
+            </div>
+            <div>
+              <h4 className="text-xs text-[#8FA6C8] mb-2 uppercase tracking-wide">Balance History</h4>
+              {balanceHistory.length === 0 ? (
+                <p className="text-xs text-[#8FA6C8]/60 text-center py-4">ยังไม่มีประวัติ</p>
+              ) : (
+                <div className="space-y-1 max-h-40 overflow-y-auto">
+                  {balanceHistory.slice().reverse().map((h) => (
+                    <div key={h.id} className="flex justify-between text-xs py-1.5 border-b border-[rgba(255,255,255,0.04)]">
+                      <span className="text-[#8FA6C8]">{formatDate(h.recordedAt)}</span>
+                      <span className="font-mono text-white">฿{money(h.balance)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

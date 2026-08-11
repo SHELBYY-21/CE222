@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
-  BankAccount,
+  BankAccount as LegacyBankAccount,
   Expense,
   Agent,
   PageId,
@@ -9,22 +9,37 @@ import type {
   AppSettings,
   AppUser,
   Bank,
-  Transaction,
+  Transaction as LegacyTransaction,
+  DeadMoney as LegacyDeadMoney,
+  Employee as LegacyEmployee,
+  CalendarEvent,
+  Task as LegacyTask,
+  Notification as LegacyNotification,
+} from './types';
+import type { Transaction as DomainTransaction } from '@/domain/models';
+import type {
+  BankAccount,
   DeadMoney,
   Employee,
-  CalendarEvent,
   Task,
   Notification,
-} from './types';
+  BalanceHistoryEntry,
+} from '@/domain/models';
+import { migratePersistedData, SCHEMA_VERSION } from '@/domain/migrations';
+import {
+  bankAccountRepository,
+  deadMoneyRepository,
+  taskRepository,
+  notificationRepository,
+  employeeRepository,
+} from '@/repositories';
+import { transactionService } from '@/services';
 
 export type AuthStage = 'landing' | 'login' | 'app';
 const AUTH_KEY = 'ce-empire-auth';
 
-function uid(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
-
 interface AppState {
+  schemaVersion: number;
   currentPage: PageId;
   setPage: (page: PageId) => void;
   searchQuery: string;
@@ -32,81 +47,97 @@ interface AppState {
   grokOpen: boolean;
   setGrokOpen: (open: boolean) => void;
 
-  // Auth
   authStage: AuthStage;
   setAuthStage: (stage: AuthStage) => void;
   logout: () => void;
 
-  // ─── Original USDT Arbitrage data ──────────────────────────────────
-  accounts: BankAccount[];
-  addAccount: (account: Omit<BankAccount, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  updateAccount: (id: string, data: Partial<BankAccount>) => void;
-  deleteAccount: (id: string) => void;
+  // Domain entities (source of truth)
+  bankAccounts: BankAccount[];
+  domainTransactions: DomainTransaction[];
+  domainDeadMonies: DeadMoney[];
+  domainEmployees: Employee[];
+  domainTasks: Task[];
+  domainNotifications: Notification[];
+  balanceHistory: BalanceHistoryEntry[];
 
+  // Legacy compatibility mirrors (synced by repositories)
+  accounts: LegacyBankAccount[];
   expenses: Expense[];
-  addExpense: (expense: Omit<Expense, 'id' | 'createdAt'>) => void;
-  updateExpense: (id: string, data: Partial<Expense>) => void;
-  deleteExpense: (id: string) => void;
-
   agents: Agent[];
-  addAgent: (name: string) => void;
-  deleteAgent: (id: string) => void;
-
   usdtCalcs: UsdtCalc[];
-  addUsdtCalc: (calc: Omit<UsdtCalc, 'id' | 'createdAt'>) => void;
-  deleteUsdtCalc: (id: string) => void;
-  clearUsdtCalcs: () => void;
-
   users: AppUser[];
-  addUser: (user: Omit<AppUser, 'id' | 'createdAt'>) => void;
-  deleteUser: (id: string) => void;
-
   settings: AppSettings;
-  updateSettings: (settings: Partial<AppSettings>) => void;
-
-  // ─── CE Empire Banking OS data ──────────────────────────────────────
   banks: Bank[];
+  transactions: LegacyTransaction[];
+  deadMonies: LegacyDeadMoney[];
+  employees: LegacyEmployee[];
+  calendarEvents: CalendarEvent[];
+  tasks: LegacyTask[];
+  notifications: LegacyNotification[];
+
+  // Bank account actions
   addBank: (bank: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateBank: (id: string, data: Partial<Bank>) => void;
   deleteBank: (id: string) => void;
   toggleFavoriteBank: (id: string) => void;
 
-  transactions: Transaction[];
-  addTransaction: (t: Omit<Transaction, 'id' | 'createdAt'>) => void;
-  updateTransaction: (id: string, data: Partial<Transaction>) => void;
+  // Transaction actions
+  addTransaction: (t: Omit<LegacyTransaction, 'id' | 'createdAt'>) => void;
+  updateTransaction: (id: string, data: Partial<LegacyTransaction>) => void;
   deleteTransaction: (id: string) => void;
 
-  deadMonies: DeadMoney[];
-  addDeadMoney: (dm: Omit<DeadMoney, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  updateDeadMoney: (id: string, data: Partial<DeadMoney>) => void;
+  // Dead money actions
+  addDeadMoney: (dm: Omit<LegacyDeadMoney, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  updateDeadMoney: (id: string, data: Partial<LegacyDeadMoney>) => void;
   deleteDeadMoney: (id: string) => void;
   archiveDeadMoney: (id: string) => void;
 
-  employees: Employee[];
-  addEmployee: (emp: Omit<Employee, 'id' | 'createdAt'>) => void;
-  updateEmployee: (id: string, data: Partial<Employee>) => void;
+  // Employee actions
+  addEmployee: (emp: Omit<LegacyEmployee, 'id' | 'createdAt'>) => void;
+  updateEmployee: (id: string, data: Partial<LegacyEmployee>) => void;
   deleteEmployee: (id: string) => void;
 
-  calendarEvents: CalendarEvent[];
+  // Calendar actions
   addCalendarEvent: (ev: Omit<CalendarEvent, 'id' | 'createdAt'>) => void;
   updateCalendarEvent: (id: string, data: Partial<CalendarEvent>) => void;
   deleteCalendarEvent: (id: string) => void;
 
-  tasks: Task[];
-  addTask: (task: Omit<Task, 'id' | 'createdAt'>) => void;
-  updateTask: (id: string, data: Partial<Task>) => void;
+  // Task actions
+  addTask: (task: Omit<LegacyTask, 'id' | 'createdAt'>) => void;
+  updateTask: (id: string, data: Partial<LegacyTask>) => void;
   deleteTask: (id: string) => void;
 
-  notifications: Notification[];
-  addNotification: (n: Omit<Notification, 'id' | 'createdAt'>) => void;
+  // Notification actions
+  addNotification: (n: Omit<LegacyNotification, 'id' | 'createdAt'>) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
+
+  // Legacy USDT actions
+  addAccount: (account: Omit<LegacyBankAccount, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  updateAccount: (id: string, data: Partial<LegacyBankAccount>) => void;
+  deleteAccount: (id: string) => void;
+  addExpense: (expense: Omit<Expense, 'id' | 'createdAt'>) => void;
+  updateExpense: (id: string, data: Partial<Expense>) => void;
+  deleteExpense: (id: string) => void;
+  addAgent: (name: string) => void;
+  deleteAgent: (id: string) => void;
+  addUsdtCalc: (calc: Omit<UsdtCalc, 'id' | 'createdAt'>) => void;
+  deleteUsdtCalc: (id: string) => void;
+  clearUsdtCalcs: () => void;
+  addUser: (user: Omit<AppUser, 'id' | 'createdAt'>) => void;
+  deleteUser: (id: string) => void;
+  updateSettings: (settings: Partial<AppSettings>) => void;
+}
+
+function uid(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 export const useStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
+      schemaVersion: SCHEMA_VERSION,
       currentPage: 'dashboard',
       setPage: (page) => set({ currentPage: page }),
       searchQuery: '',
@@ -118,38 +149,213 @@ export const useStore = create<AppState>()(
         typeof window !== 'undefined' && sessionStorage.getItem(AUTH_KEY) === '1'
           ? 'app'
           : 'landing',
-      setAuthStage: (stage) => set({ authStage: stage }),
+      setAuthStage: (stage) => {
+        if (stage === 'app' && typeof window !== 'undefined') {
+          sessionStorage.setItem(AUTH_KEY, '1');
+        }
+        set({ authStage: stage });
+      },
       logout: () => {
         if (typeof window !== 'undefined') sessionStorage.removeItem(AUTH_KEY);
         set({ authStage: 'login', grokOpen: false });
       },
 
-      // ─── Original USDT Arbitrage ──────────────────────────────────────
+      bankAccounts: [],
+      domainTransactions: [],
+      domainDeadMonies: [],
+      domainEmployees: [],
+      domainTasks: [],
+      domainNotifications: [],
+      balanceHistory: [],
+
       accounts: [],
+      expenses: [],
+      agents: [],
+      usdtCalcs: [],
+      users: [],
+      settings: {
+        soundEnabled: true,
+        telegramBotToken: '',
+        telegramChatId: '',
+        notificationThreshold: 5,
+        theme: 'dark',
+      },
+      banks: [],
+      transactions: [],
+      deadMonies: [],
+      employees: [],
+      calendarEvents: [],
+      tasks: [],
+      notifications: [],
+
+      addBank: (bank) => { bankAccountRepository.createFromLegacy(bank); },
+      updateBank: (id, data) => { bankAccountRepository.updateFromLegacy(id, data); },
+      deleteBank: (id) => { bankAccountRepository.softDelete(id); },
+      toggleFavoriteBank: (id) => { bankAccountRepository.toggleFavorite(id); },
+
+      addTransaction: (t) => {
+        transactionService.create({
+          type: t.type,
+          category: t.category,
+          description: t.description,
+          amount: String(t.amount),
+          currency: 'THB',
+          bankAccountId: t.bankId,
+          date: t.date,
+          notes: t.notes,
+          attachmentUrl: t.attachmentUrl,
+          tags: [],
+          paymentMethod: 'transfer',
+          transactionStatus: 'completed',
+          status: 'active',
+        });
+      },
+      updateTransaction: (id, data) => {
+        const patch: Partial<DomainTransaction> = {};
+        if (data.type) patch.type = data.type;
+        if (data.category) patch.category = data.category;
+        if (data.description) patch.description = data.description;
+        if (data.amount !== undefined) patch.amount = String(data.amount);
+        if (data.bankId) patch.bankAccountId = data.bankId;
+        if (data.date) patch.date = data.date;
+        if (data.notes !== undefined) patch.notes = data.notes;
+        if (data.attachmentUrl !== undefined) patch.attachmentUrl = data.attachmentUrl;
+        transactionService.update(id, patch);
+      },
+      deleteTransaction: (id) => { transactionService.delete(id); },
+
+      addDeadMoney: (dm) => {
+        deadMoneyRepository.create({
+          platform: dm.platform,
+          email: dm.email,
+          password: dm.password,
+          phone: dm.phone,
+          owner: dm.owner,
+          expectedAmount: String(dm.expectedAmount),
+          currency: 'THB',
+          expectedRelease: dm.expectedRelease,
+          deadMoneyStatus: dm.status,
+          notes: dm.notes,
+          isArchived: dm.isArchived ?? false,
+          status: 'active',
+        });
+      },
+      updateDeadMoney: (id, data) => {
+        const patch: Partial<DeadMoney> = {};
+        if (data.platform) patch.platform = data.platform;
+        if (data.email) patch.email = data.email;
+        if (data.password) patch.password = data.password;
+        if (data.phone) patch.phone = data.phone;
+        if (data.owner) patch.owner = data.owner;
+        if (data.expectedAmount !== undefined) patch.expectedAmount = String(data.expectedAmount);
+        if (data.expectedRelease) patch.expectedRelease = data.expectedRelease;
+        if (data.status) patch.deadMoneyStatus = data.status;
+        if (data.notes !== undefined) patch.notes = data.notes;
+        deadMoneyRepository.update(id, patch);
+      },
+      deleteDeadMoney: (id) => { deadMoneyRepository.softDelete(id); },
+      archiveDeadMoney: (id) => { deadMoneyRepository.archive(id); },
+
+      addEmployee: (emp) => {
+        employeeRepository.create({
+          name: emp.name,
+          role: emp.role,
+          department: emp.department,
+          phone: emp.phone,
+          email: emp.email,
+          salary: String(emp.salary),
+          currency: 'THB',
+          avatarInitials: emp.avatarInitials,
+          isOnline: emp.isOnline,
+          notes: emp.notes,
+          status: emp.status === 'on_leave' ? 'inactive' : emp.status,
+        });
+      },
+      updateEmployee: (id, data) => {
+        const patch: Partial<Employee> = {};
+        if (data.name) patch.name = data.name;
+        if (data.role) patch.role = data.role;
+        if (data.department) patch.department = data.department;
+        if (data.phone) patch.phone = data.phone;
+        if (data.email) patch.email = data.email;
+        if (data.salary !== undefined) patch.salary = String(data.salary);
+        if (data.avatarInitials) patch.avatarInitials = data.avatarInitials;
+        if (data.isOnline !== undefined) patch.isOnline = data.isOnline;
+        if (data.notes !== undefined) patch.notes = data.notes;
+        if (data.status) patch.status = data.status === 'on_leave' ? 'inactive' : data.status;
+        employeeRepository.update(id, patch);
+      },
+      deleteEmployee: (id) => { employeeRepository.softDelete(id); },
+
+      addCalendarEvent: (ev) =>
+        set((state) => ({
+          calendarEvents: [...state.calendarEvents, { ...ev, id: uid(), createdAt: new Date().toISOString() }],
+        })),
+      updateCalendarEvent: (id, data) =>
+        set((state) => ({
+          calendarEvents: state.calendarEvents.map((e) => (e.id === id ? { ...e, ...data } : e)),
+        })),
+      deleteCalendarEvent: (id) =>
+        set((state) => ({ calendarEvents: state.calendarEvents.filter((e) => e.id !== id) })),
+
+      addTask: (task) => {
+        taskRepository.create({
+          title: task.title,
+          description: task.description,
+          priority: task.priority,
+          taskStatus: task.status,
+          dueDate: task.dueDate,
+          assignee: task.assignee,
+          status: 'active',
+        });
+      },
+      updateTask: (id, data) => {
+        const patch: Partial<Task> = {};
+        if (data.title) patch.title = data.title;
+        if (data.description !== undefined) patch.description = data.description;
+        if (data.priority) patch.priority = data.priority;
+        if (data.status) patch.taskStatus = data.status;
+        if (data.dueDate !== undefined) patch.dueDate = data.dueDate;
+        if (data.assignee !== undefined) patch.assignee = data.assignee;
+        taskRepository.update(id, patch);
+      },
+      deleteTask: (id) => { taskRepository.softDelete(id); },
+
+      addNotification: (n) => {
+        notificationRepository.create({
+          title: n.title,
+          message: n.message,
+          notificationType: n.type,
+          isRead: false,
+          status: 'active',
+        });
+      },
+      markNotificationRead: (id) => { notificationRepository.markRead(id); },
+      markAllNotificationsRead: () => { notificationRepository.markAllRead(); },
+      deleteNotification: (id) => { notificationRepository.softDelete(id); },
+
       addAccount: (account) =>
         set((state) => ({
           accounts: [...state.accounts, { ...account, id: uid(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
         })),
       updateAccount: (id, data) =>
         set((state) => ({
-          accounts: state.accounts.map((a) => a.id === id ? { ...a, ...data, updatedAt: new Date().toISOString() } : a),
+          accounts: state.accounts.map((a) => (a.id === id ? { ...a, ...data, updatedAt: new Date().toISOString() } : a)),
         })),
       deleteAccount: (id) =>
         set((state) => ({ accounts: state.accounts.filter((a) => a.id !== id) })),
 
-      expenses: [],
       addExpense: (expense) =>
         set((state) => ({
           expenses: [...state.expenses, { ...expense, id: uid(), createdAt: new Date().toISOString() }],
         })),
       updateExpense: (id, data) =>
         set((state) => ({
-          expenses: state.expenses.map((e) => e.id === id ? { ...e, ...data } : e),
+          expenses: state.expenses.map((e) => (e.id === id ? { ...e, ...data } : e)),
         })),
       deleteExpense: (id) =>
         set((state) => ({ expenses: state.expenses.filter((e) => e.id !== id) })),
 
-      agents: [],
       addAgent: (name) =>
         set((state) => ({
           agents: [...state.agents, { id: uid(), name, createdAt: new Date().toISOString() }],
@@ -157,7 +363,6 @@ export const useStore = create<AppState>()(
       deleteAgent: (id) =>
         set((state) => ({ agents: state.agents.filter((a) => a.id !== id) })),
 
-      usdtCalcs: [],
       addUsdtCalc: (calc) =>
         set((state) => ({
           usdtCalcs: [{ ...calc, id: uid(), createdAt: new Date().toISOString() }, ...state.usdtCalcs].slice(0, 100),
@@ -166,7 +371,6 @@ export const useStore = create<AppState>()(
         set((state) => ({ usdtCalcs: state.usdtCalcs.filter((c) => c.id !== id) })),
       clearUsdtCalcs: () => set({ usdtCalcs: [] }),
 
-      users: [],
       addUser: (user) =>
         set((state) => ({
           users: [...state.users, { ...user, id: uid(), createdAt: new Date().toISOString() }],
@@ -174,116 +378,53 @@ export const useStore = create<AppState>()(
       deleteUser: (id) =>
         set((state) => ({ users: state.users.filter((u) => u.id !== id) })),
 
-      settings: {
-        soundEnabled: true,
-        telegramBotToken: '',
-        telegramChatId: '',
-        notificationThreshold: 5,
-        theme: 'dark',
-      },
       updateSettings: (newSettings) =>
         set((state) => ({ settings: { ...state.settings, ...newSettings } })),
-
-      // ─── CE Empire Banking OS ──────────────────────────────────────────
-      banks: [],
-      addBank: (bank) =>
-        set((state) => ({
-          banks: [...state.banks, { ...bank, id: uid(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
-        })),
-      updateBank: (id, data) =>
-        set((state) => ({
-          banks: state.banks.map((b) => b.id === id ? { ...b, ...data, updatedAt: new Date().toISOString() } : b),
-        })),
-      deleteBank: (id) =>
-        set((state) => ({ banks: state.banks.filter((b) => b.id !== id) })),
-      toggleFavoriteBank: (id) =>
-        set((state) => ({
-          banks: state.banks.map((b) => b.id === id ? { ...b, isFavorite: !b.isFavorite } : b),
-        })),
-
-      transactions: [],
-      addTransaction: (t) =>
-        set((state) => ({
-          transactions: [{ ...t, id: uid(), createdAt: new Date().toISOString() }, ...state.transactions],
-        })),
-      updateTransaction: (id, data) =>
-        set((state) => ({
-          transactions: state.transactions.map((t) => t.id === id ? { ...t, ...data } : t),
-        })),
-      deleteTransaction: (id) =>
-        set((state) => ({ transactions: state.transactions.filter((t) => t.id !== id) })),
-
-      deadMonies: [],
-      addDeadMoney: (dm) =>
-        set((state) => ({
-          deadMonies: [...state.deadMonies, { ...dm, id: uid(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
-        })),
-      updateDeadMoney: (id, data) =>
-        set((state) => ({
-          deadMonies: state.deadMonies.map((d) => d.id === id ? { ...d, ...data, updatedAt: new Date().toISOString() } : d),
-        })),
-      deleteDeadMoney: (id) =>
-        set((state) => ({ deadMonies: state.deadMonies.filter((d) => d.id !== id) })),
-      archiveDeadMoney: (id) =>
-        set((state) => ({
-          deadMonies: state.deadMonies.map((d) => d.id === id ? { ...d, isArchived: true } : d),
-        })),
-
-      employees: [],
-      addEmployee: (emp) =>
-        set((state) => ({
-          employees: [...state.employees, { ...emp, id: uid(), createdAt: new Date().toISOString() }],
-        })),
-      updateEmployee: (id, data) =>
-        set((state) => ({
-          employees: state.employees.map((e) => e.id === id ? { ...e, ...data } : e),
-        })),
-      deleteEmployee: (id) =>
-        set((state) => ({ employees: state.employees.filter((e) => e.id !== id) })),
-
-      calendarEvents: [],
-      addCalendarEvent: (ev) =>
-        set((state) => ({
-          calendarEvents: [...state.calendarEvents, { ...ev, id: uid(), createdAt: new Date().toISOString() }],
-        })),
-      updateCalendarEvent: (id, data) =>
-        set((state) => ({
-          calendarEvents: state.calendarEvents.map((e) => e.id === id ? { ...e, ...data } : e),
-        })),
-      deleteCalendarEvent: (id) =>
-        set((state) => ({ calendarEvents: state.calendarEvents.filter((e) => e.id !== id) })),
-
-      tasks: [],
-      addTask: (task) =>
-        set((state) => ({
-          tasks: [...state.tasks, { ...task, id: uid(), createdAt: new Date().toISOString() }],
-        })),
-      updateTask: (id, data) =>
-        set((state) => ({
-          tasks: state.tasks.map((t) => t.id === id ? { ...t, ...data } : t),
-        })),
-      deleteTask: (id) =>
-        set((state) => ({ tasks: state.tasks.filter((t) => t.id !== id) })),
-
-      notifications: [],
-      addNotification: (n) =>
-        set((state) => ({
-          notifications: [{ ...n, id: uid(), createdAt: new Date().toISOString() }, ...state.notifications],
-        })),
-      markNotificationRead: (id) =>
-        set((state) => ({
-          notifications: state.notifications.map((n) => n.id === id ? { ...n, isRead: true } : n),
-        })),
-      markAllNotificationsRead: () =>
-        set((state) => ({
-          notifications: state.notifications.map((n) => ({ ...n, isRead: true })),
-        })),
-      deleteNotification: (id) =>
-        set((state) => ({ notifications: state.notifications.filter((n) => n.id !== id) })),
     }),
     {
       name: 'ce-empire-data',
+      version: SCHEMA_VERSION,
+      migrate: (persisted, version) => {
+        const raw = persisted as Record<string, unknown>;
+        if (version < SCHEMA_VERSION) {
+          const migrated = migratePersistedData(raw);
+          return {
+            ...raw,
+            schemaVersion: SCHEMA_VERSION,
+            bankAccounts: migrated.bankAccounts,
+            domainTransactions: migrated.transactions,
+            domainDeadMonies: migrated.deadMonies,
+            domainEmployees: migrated.employees,
+            domainTasks: migrated.tasks,
+            domainNotifications: migrated.notifications,
+            balanceHistory: migrated.balanceHistory,
+            banks: migrated.bankAccounts.map((a) => ({
+              id: a.id,
+              bankCode: a.bankCode,
+              bankName: a.bankName,
+              accountHolder: a.accountName,
+              accountNumber: a.accountNumber,
+              balance: parseFloat(a.currentBalance),
+              status: a.status === 'frozen' ? 'frozen' : a.status === 'inactive' ? 'inactive' : 'active',
+              colorTag: a.colorTag,
+              notes: a.notes,
+              isFavorite: a.isFavorite,
+              createdAt: a.createdAt,
+              updatedAt: a.updatedAt,
+            })),
+          };
+        }
+        return persisted as AppState;
+      },
       partialize: (state) => ({
+        schemaVersion: state.schemaVersion,
+        bankAccounts: state.bankAccounts,
+        domainTransactions: state.domainTransactions,
+        domainDeadMonies: state.domainDeadMonies,
+        domainEmployees: state.domainEmployees,
+        domainTasks: state.domainTasks,
+        domainNotifications: state.domainNotifications,
+        balanceHistory: state.balanceHistory,
         accounts: state.accounts,
         expenses: state.expenses,
         agents: state.agents,
