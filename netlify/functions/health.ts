@@ -1,7 +1,7 @@
 import type { Config } from '@netlify/functions';
 import { sql } from 'drizzle-orm';
 import { db } from './_shared/db.ts';
-import { errorResponse, jsonResponse } from './_shared/utils.ts';
+import { jsonResponse } from './_shared/utils.ts';
 
 export default async (request: Request) => {
   if (request.method === 'OPTIONS') {

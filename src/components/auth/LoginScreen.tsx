@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { sha256Hex } from "@/lib/password";
 import { useStore } from "@/lib/store";
 import { loginRemote, useRemoteData, AUTH_FLAG_KEY } from "@/lib/api-client";
-import { hydrateFromServer, migrateLocalStorageOnce } from "@/lib/data-sync";
+import { migrateLocalStorageOnce } from "@/lib/data-sync";
 import { toast } from "sonner";
 
 /**
@@ -19,8 +19,6 @@ const LOCAL_DEV_ADMIN_PASSWORD_SHA256 =
   import.meta.env.VITE_USE_LOCAL_DATA === "true"
     ? "c7356f6e41312ae224620c0782081e501fd078e2b70e72140a28ad2b6dd137fa"
     : "";
-
-export const AUTH_STORAGE_KEY = AUTH_FLAG_KEY;
 
 export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const users = useStore((s) => s.users);
@@ -40,7 +38,7 @@ export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
       if (useRemoteData()) {
         await loginRemote(name, password);
         await migrateLocalStorageOnce();
-        await hydrateFromServer();
+        // DataBootstrap hydrates after authStage becomes 'app'
         onSuccess();
         return;
       }
@@ -56,7 +54,7 @@ export function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
         setPassword("");
         return;
       }
-      sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
+      sessionStorage.setItem(AUTH_FLAG_KEY, "1");
       onSuccess();
     } catch (err) {
       const message = err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเข้าสู่ระบบ";

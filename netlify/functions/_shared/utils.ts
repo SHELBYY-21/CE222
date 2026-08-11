@@ -2,13 +2,19 @@ import { createHash, randomBytes } from 'node:crypto';
 
 export const SCALE = 100n;
 
+export const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+};
+
 export function toMinor(value: string | number): bigint {
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return 0n;
     return BigInt(Math.round(value * Number(SCALE)));
   }
   const cleaned = String(value).replace(/,/g, '').trim();
-  if (!cleaned) return 0n;
+  if (!cleaned || cleaned === '-') return 0n;
   const negative = cleaned.startsWith('-');
   const abs = negative ? cleaned.slice(1) : cleaned;
   const [whole = '0', frac = ''] = abs.split('.');
@@ -29,14 +35,18 @@ export function sha256Hex(input: string): string {
   return createHash('sha256').update(input).digest('hex');
 }
 
-export function hashToken(token: string): string {
-  return sha256Hex(token);
-}
-
 export function generateSessionToken(): string {
   return randomBytes(32).toString('hex');
 }
 
+export function getBearerToken(request: Request): string | null {
+  const auth = request.headers.get('authorization');
+  if (!auth?.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  return token || null;
+}
+
+/** Keep in sync with src/domain/models.ts INCOME_TYPES / EXPENSE_TYPES */
 export const INCOME_TYPES = new Set(['income', 'salary', 'commission', 'refund']);
 export const EXPENSE_TYPES = new Set(['expense', 'loan']);
 

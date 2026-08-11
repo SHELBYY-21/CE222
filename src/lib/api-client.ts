@@ -97,7 +97,3 @@ export async function dataApi<T>(payload: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(payload),
   });
 }
-
-export async function checkHealth(): Promise<{ ok: boolean; database?: string }> {
-  return apiRequest('/api/health', { method: 'GET', auth: false });
-}
